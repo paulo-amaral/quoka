@@ -35,6 +35,10 @@ enum PreferenciasIA {
         UserDefaults.standard.string(forKey: chaveApiAutorizadoPara) == destino.absoluteString
     }
 
+    static func definirModo(_ modo: ModoIA) {
+        UserDefaults.standard.set(modo.rawValue, forKey: chaveModo)
+    }
+
     static func autorizar(_ destino: URL) {
         UserDefaults.standard.set(destino.absoluteString, forKey: chaveApiAutorizadoPara)
     }
