@@ -16,28 +16,35 @@ struct AssinaturaView: View {
             Text("Desenhe com o mouse ou o trackpad, ou importe um PNG ou JPG.")
                 .foregroundStyle(.secondary)
 
-            ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor))
-                RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.4))
-                Path { caminho in
-                    for traco in tracos + [atual] {
-                        guard let primeiro = traco.first else { continue }
-                        caminho.move(to: primeiro)
-                        for ponto in traco.dropFirst() { caminho.addLine(to: ponto) }
+            GeometryReader { area in
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor))
+                    RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.4))
+                    Path { caminho in
+                        for traco in tracos + [atual] {
+                            guard let primeiro = traco.first else { continue }
+                            caminho.move(to: primeiro)
+                            for ponto in traco.dropFirst() { caminho.addLine(to: ponto) }
+                        }
                     }
+                    .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 }
-                .stroke(Color.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+                .gesture(
+                    // O arrasto continua fora da área: o ponto fica preso à borda, senão o traço cobre a folha.
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { valor in
+                            atual.append(CGPoint(x: min(max(valor.location.x, 0), area.size.width),
+                                                 y: min(max(valor.location.y, 0), area.size.height)))
+                        }
+                        .onEnded { _ in
+                            if atual.count > 1 { tracos.append(atual) }
+                            atual = []
+                        }
+                )
             }
             .frame(height: 160)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { atual.append($0.location) }
-                    .onEnded { _ in
-                        if atual.count > 1 { tracos.append(atual) }
-                        atual = []
-                    }
-            )
 
             HStack {
                 Button("Limpar desenho") { tracos = []; atual = [] }
