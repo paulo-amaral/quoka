@@ -5,10 +5,11 @@ import QuokaCore
 
 /// Adaptador do Vision: desenha a página e lê o texto dela. Fica fora da lógica pura do Core.
 enum ReconhecimentoTexto {
-    /// Lê uma página. Desenha em escala 2x, para o reconhecimento ser mais preciso.
+    /// Lê uma página como aparece na tela (já girada). Desenha em escala 2x, para o reconhecimento ser mais preciso.
+    /// As caixas devolvidas são normalizadas sobre essa imagem; `CamadaTexto` converte de volta para a mídia.
     static func linhas(de pagina: PDFPage) async throws -> [LinhaOCR] {
-        let tamanho = pagina.bounds(for: .mediaBox).size
-        let alvo = NSSize(width: tamanho.width * 2, height: tamanho.height * 2)
+        let tela = CamadaTexto.tamanhoNaTela(de: pagina)
+        let alvo = NSSize(width: tela.width * 2, height: tela.height * 2)
         guard let imagem = pagina.thumbnail(of: alvo, for: .mediaBox).cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return []
         }

@@ -11,7 +11,7 @@ Tudo local, sem servidor: o Quoka é um app de desktop, não um serviço.
 | 0.3 | Organizar páginas | reordenar, apagar, girar, extrair, inserir páginas; juntar PDFs; dividir (por intervalo, a cada N páginas, por marcador); remover páginas em branco |
 | 0.4 | Assinar e proteger | assinatura desenhada/imagem, formulários, senha (adicionar/remover), permissões, achatar (flatten) |
 | 0.5 | IA | perguntar ao PDF, resumo (Foundation Models no macOS 26; senão Ollama ou chave do usuário) |
-| 0.6 | OCR e tradução | OCR com Vision (PDF pesquisável), tradução offline (macOS 15+) |
+| 0.6 | OCR, tradução e acesso rápido | OCR com Vision (PDF pesquisável), tradução offline (macOS 15+), ícone na barra de menus, "Abrir com" e Serviços no menu do Finder |
 | 0.7 | Marcar e carimbar | números de página, marca d'água (texto/imagem), carimbo, cabeçalho/rodapé, editar metadados |
 | 0.8 | Imagens e otimização | PDF→imagens, imagens→PDF, extrair imagens, comprimir, ajustar cores (tons de cinza, inverter) |
 | 0.9 | Privacidade | tarja (redact) manual e por busca/padrão (CPF, e-mail, telefone), limpar (sanitize: JS, metadados, anexos), remover anotações |

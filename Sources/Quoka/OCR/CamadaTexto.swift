@@ -1,0 +1,99 @@
+import AppKit
+import CoreText
+import PDFKit
+import QuokaCore
+
+/// Monta a página com a camada de texto invisível do OCR.
+/// A página nova desenha só o conteúdo da original (sem anotações, que são movidas à parte) e depois o texto em modo invisível.
+enum CamadaTexto {
+    /// Tamanho da página como aparece na tela (girada). É a imagem que o OCR lê.
+    static func tamanhoNaTela(de pagina: PDFPage) -> CGSize {
+        let midia = pagina.bounds(for: .mediaBox).size
+        return girada(pagina) ? CGSize(width: midia.height, height: midia.width) : midia
+    }
+
+    /// Página nova com o conteúdo original e o texto do OCR. Devolve nil se a montagem falhar; a original não é tocada nesse caso.
+    static func paginaComTexto(substituindo original: PDFPage, linhas: [LinhaOCR]) -> PDFPage? {
+        var caixa = original.bounds(for: .mediaBox)
+        guard caixa.width > 0, caixa.height > 0, let referencia = original.pageRef else { return nil }
+
+        let dados = NSMutableData()
+        guard let consumidor = CGDataConsumer(data: dados as CFMutableData),
+              let ctx = CGContext(consumer: consumidor, mediaBox: &caixa, nil) else { return nil }
+        ctx.beginPDFPage(nil)
+        ctx.drawPDFPage(referencia)
+        ctx.setTextDrawingMode(.invisible)
+        for linha in linhas where OCR.temTexto(linha.texto) {
+            desenhar(linha, na: caixa, no: ctx, rotacao: original.rotation)
+        }
+        ctx.endPDFPage()
+        ctx.closePDF()
+
+        guard let doc = PDFDocument(data: dados as Data), let nova = doc.page(at: 0) else { return nil }
+        nova.rotation = original.rotation
+        for anotacao in original.annotations {
+            original.removeAnnotation(anotacao)
+            nova.addAnnotation(anotacao)
+        }
+        return nova
+    }
+
+    // MARK: Desenho
+
+    private static let fonteBase: CGFloat = 10
+
+    /// Desenha uma linha em modo invisível, com a largura ajustada à caixa reconhecida.
+    private static func desenhar(_ linha: LinhaOCR, na midia: CGRect, no ctx: CGContext, rotacao: Int) {
+        let retangulo = caixaNaMidia(linha, midia: midia, rotacao: rotacao)
+        let medida = largura(de: linha.texto, tamanho: fonteBase)
+        let tamanho = OCR.tamanhoFonte(larguraAlvo: retangulo.width, larguraMedida: medida, tamanhoBase: Double(fonteBase))
+        let fonte = CTFontCreateWithName("Helvetica" as CFString, CGFloat(tamanho), nil)
+        let atributos = [NSAttributedString.Key(kCTFontAttributeName as String): fonte]
+        let texto = CTLineCreateWithAttributedString(NSAttributedString(string: linha.texto, attributes: atributos))
+        ctx.textPosition = CGPoint(x: retangulo.minX, y: retangulo.minY)
+        CTLineDraw(texto, ctx)
+    }
+
+    private static func largura(de texto: String, tamanho: CGFloat) -> Double {
+        let fonte = CTFontCreateWithName("Helvetica" as CFString, tamanho, nil)
+        let linha = CTLineCreateWithAttributedString(
+            NSAttributedString(string: texto, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): fonte])
+        )
+        return CTLineGetTypographicBounds(linha, nil, nil, nil)
+    }
+
+    /// Caixa da linha (tela, girada, origem em cima à esquerda) convertida para a mídia (origem em baixo à esquerda).
+    static func caixaNaMidia(_ linha: LinhaOCR, midia: CGRect, rotacao: Int) -> CGRect {
+        let tela = tamanhoNaTela(largura: midia.width, altura: midia.height, rotacao: rotacao)
+        let canto1 = mapearParaMidia(x: linha.x * tela.width, y: linha.y * tela.height, mediaW: midia.width, mediaH: midia.height, rotacao: rotacao)
+        let canto2 = mapearParaMidia(
+            x: (linha.x + linha.largura) * tela.width,
+            y: (linha.y + linha.altura) * tela.height,
+            mediaW: midia.width, mediaH: midia.height, rotacao: rotacao
+        )
+        let x0 = min(canto1.x, canto2.x), x1 = max(canto1.x, canto2.x)
+        let y0 = min(canto1.y, canto2.y), y1 = max(canto1.y, canto2.y)
+        // Os cantos já estão em origem em cima. CoreGraphics usa origem em baixo, então y sobe a partir do fundo da mídia.
+        return CGRect(x: midia.minX + x0, y: midia.minY + midia.height - y1, width: x1 - x0, height: y1 - y0)
+    }
+
+    /// Ponto na tela (girada, origem em cima à esquerda) para o ponto correspondente na mídia (origem em cima à esquerda).
+    /// /Rotate é a rotação em sentido horário, como o PDFKit mostra a página.
+    static func mapearParaMidia(x: CGFloat, y: CGFloat, mediaW: CGFloat, mediaH: CGFloat, rotacao: Int) -> CGPoint {
+        switch normalizada(rotacao) {
+        case 90: return CGPoint(x: y, y: mediaH - x)
+        case 180: return CGPoint(x: mediaW - x, y: mediaH - y)
+        case 270: return CGPoint(x: mediaW - y, y: x)
+        default: return CGPoint(x: x, y: y)
+        }
+    }
+
+    private static func tamanhoNaTela(largura: CGFloat, altura: CGFloat, rotacao: Int) -> CGSize {
+        girada(rotacao) ? CGSize(width: altura, height: largura) : CGSize(width: largura, height: altura)
+    }
+
+    private static func girada(_ pagina: PDFPage) -> Bool { girada(pagina.rotation) }
+    private static func girada(_ rotacao: Int) -> Bool { normalizada(rotacao) == 90 || normalizada(rotacao) == 270 }
+
+    private static func normalizada(_ rotacao: Int) -> Int { ((rotacao % 360) + 360) % 360 }
+}

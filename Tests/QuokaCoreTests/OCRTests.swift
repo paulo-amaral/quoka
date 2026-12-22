@@ -66,6 +66,15 @@ final class OCRTests: XCTestCase {
         XCTAssertEqual(OCR.textoParaIA(nativo: "nativo", ocr: "   "), "nativo")
     }
 
+    func testTamanhoDaFonteOcupaALargura() {
+        // Texto medido com 10 pt ocupando 50; para ocupar 100 precisa de 20 pt.
+        XCTAssertEqual(OCR.tamanhoFonte(larguraAlvo: 100, larguraMedida: 50, tamanhoBase: 10), 20, accuracy: 1e-9)
+        // Caixa minúscula não zera a fonte.
+        XCTAssertEqual(OCR.tamanhoFonte(larguraAlvo: 0.1, larguraMedida: 500, tamanhoBase: 10), 1)
+        // Medida zero ou inválida cai no mínimo.
+        XCTAssertEqual(OCR.tamanhoFonte(larguraAlvo: 100, larguraMedida: 0, tamanhoBase: 10), 1)
+    }
+
     func testIdiomasDoReconhecedor() {
         XCTAssertEqual(OCR.idiomas, ["pt-BR", "en-US"])
     }

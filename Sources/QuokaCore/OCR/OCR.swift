@@ -94,6 +94,13 @@ public enum OCR {
         )
     }
 
+    /// Tamanho de fonte que faz um texto medido com `tamanhoBase` ocupar `larguraAlvo`.
+    /// Devolve no mínimo 1, para o texto invisível nunca ficar com fonte zero.
+    public static func tamanhoFonte(larguraAlvo: Double, larguraMedida: Double, tamanhoBase: Double) -> Double {
+        guard larguraMedida > 0, larguraAlvo > 0, tamanhoBase > 0 else { return 1 }
+        return max(1, tamanhoBase * larguraAlvo / larguraMedida)
+    }
+
     /// Fração concluída para a barra de progresso, de 0 a 1.
     public static func progresso(concluidas: Int, total: Int) -> Double {
         guard total > 0 else { return 0 }
