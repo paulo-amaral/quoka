@@ -15,7 +15,7 @@ O projeto é um Swift Package, sem projeto Xcode. O `Info.plist` que liga o app 
 
 ## Antes de distribuir
 
-- Trocar `CFBundleIdentifier` (hoje `com.example.quoka`, valor de exemplo).
+- `CFBundleIdentifier` é `app.quoka`.
 - Manter `CFBundleShortVersionString` e `CFBundleVersion` iguais a `QuokaVersion.current`.
 - Assinar o pacote (ainda não feito neste projeto).
 - Ícone: o repositório ainda não tem `.icns`. Sem ele, o app usa o ícone genérico.
