@@ -2,18 +2,31 @@ import Foundation
 
 /// Preferência do usuário: escolha automática ou um provedor fixo.
 public enum ModoIA: String, Codable, CaseIterable, Sendable {
-    case automatico, aparelho, ollama, apiUsuario
+    case automatico, aparelho, ollama, lmStudio, openAI, anthropic, apiUsuario
 }
 
 /// Quais provedores estão prontos agora. A camada de app preenche cada campo.
 public struct DisponibilidadeIA: Equatable, Sendable {
     public var aparelho: Bool
     public var ollama: Bool
+    public var lmStudio: Bool
+    public var openAI: Bool
+    public var anthropic: Bool
     public var apiConfigurada: Bool
 
-    public init(aparelho: Bool = false, ollama: Bool = false, apiConfigurada: Bool = false) {
+    public init(
+        aparelho: Bool = false,
+        ollama: Bool = false,
+        lmStudio: Bool = false,
+        openAI: Bool = false,
+        anthropic: Bool = false,
+        apiConfigurada: Bool = false
+    ) {
         self.aparelho = aparelho
         self.ollama = ollama
+        self.lmStudio = lmStudio
+        self.openAI = openAI
+        self.anthropic = anthropic
         self.apiConfigurada = apiConfigurada
     }
 
@@ -21,14 +34,17 @@ public struct DisponibilidadeIA: Equatable, Sendable {
         switch tipo {
         case .aparelho: return aparelho
         case .ollama: return ollama
+        case .lmStudio: return lmStudio
+        case .openAI: return openAI
+        case .anthropic: return anthropic
         case .apiUsuario: return apiConfigurada
         }
     }
 }
 
 public enum EscolhaIA {
-    /// Ordem da escolha automática: aparelho, Ollama e só depois a API externa.
-    public static let ordemAutomatica: [TipoProvedorIA] = [.aparelho, .ollama, .apiUsuario]
+    /// Ordem da escolha automática: aparelho, locais (Ollama, LM Studio) e só depois APIs externas.
+    public static let ordemAutomatica: [TipoProvedorIA] = [.aparelho, .ollama, .lmStudio, .openAI, .anthropic, .apiUsuario]
 
     /// Provedor a usar. Modo fixo só vale se estiver disponível; nunca cai para outro sem avisar.
     public static func escolher(modo: ModoIA, disponibilidade: DisponibilidadeIA) -> TipoProvedorIA? {
@@ -39,13 +55,19 @@ public enum EscolhaIA {
             return disponibilidade.aparelho ? .aparelho : nil
         case .ollama:
             return disponibilidade.ollama ? .ollama : nil
+        case .lmStudio:
+            return disponibilidade.lmStudio ? .lmStudio : nil
+        case .openAI:
+            return disponibilidade.openAI ? .openAI : nil
+        case .anthropic:
+            return disponibilidade.anthropic ? .anthropic : nil
         case .apiUsuario:
             return disponibilidade.apiConfigurada ? .apiUsuario : nil
         }
     }
 
     /// Antes de enviar texto para fora do Mac, precisa de autorização do usuário.
-    public static func exigeAutorizacao(_ tipo: TipoProvedorIA, jaAutorizado: Bool) -> Bool {
-        tipo.saiDoMac && !jaAutorizado
+    public static func exigeAutorizacao(_ tipo: TipoProvedorIA, jaAutorizado: Bool, saiDoMac: Bool? = nil) -> Bool {
+        (saiDoMac ?? tipo.saiDoMac) && !jaAutorizado
     }
 }

@@ -9,7 +9,6 @@ struct PainelIAView: View {
     @State private var confirmandoNova = false
     @State private var copiado = false
     @State private var modoEscolhido: ModoIA = PreferenciasIA.modo
-    @State private var boasVindasDispensada = PreferenciasIA.boasVindasChatGPTDispensada
     @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
 
     private static let esquemaPagina = "quoka-pagina"
@@ -41,13 +40,6 @@ struct PainelIAView: View {
             }
             if let chip = modelo.trechoPendenteIA {
                 chipTrecho(chip)
-            }
-            if EstadoPainelIA.mostrarBoasVindasChatGPT(
-                flagAtiva: RecursosIA.loginAssinatura,
-                conectado: false,
-                jaDispensada: boasVindasDispensada
-            ) {
-                cartaoBoasVindasChatGPT(email: "")
             }
             campo
             rodape
@@ -82,15 +74,17 @@ struct PainelIAView: View {
 
     /// Um clique abre a lista; uma escolha troca o provedor da próxima pergunta.
     private var selectorProvedor: some View {
-        let aviso = Privacidade.indicador(modo: modoEscolhido, usado: ia.usado)
+        let aviso = Privacidade.indicador(
+            modo: modoEscolhido,
+            usado: ia.usado,
+            lmStudioLocal: Privacidade.ehLocalhost(PreferenciasIA.lmStudioEndereco),
+            apiLocal: Privacidade.ehLocalhost(PreferenciasIA.apiEndereco)
+        )
         return HStack(spacing: 8) {
             Menu {
                 ForEach(ModoIA.allCases, id: \.self) { modo in
                     Button(modo == modoEscolhido ? "✓ \(modo.nome)" : modo.nome) { escolher(modo) }
                 }
-                Divider()
-                Button("ChatGPT (em breve)") {}.disabled(!RecursosIA.loginAssinatura)
-                Button("Claude (em breve)") {}.disabled(!RecursosIA.loginAssinatura)
             } label: {
                 Text(modoEscolhido.nome).font(.callout)
             }
@@ -110,36 +104,6 @@ struct PainelIAView: View {
     private func escolher(_ modo: ModoIA) {
         modoEscolhido = modo
         PreferenciasIA.definirModo(modo)
-    }
-
-    /// Estado das contas de assinatura. Sem login real enquanto o ADR não for aprovado.
-    private var cartoesAssinatura: some View {
-        DisclosureGroup("Contas de assinatura") {
-            VStack(alignment: .leading, spacing: 8) {
-                cartao(nome: "ChatGPT", detalhe: "Use o seu plano ChatGPT, sem chave de API.")
-                cartao(nome: "Claude", detalhe: "Use a sua assinatura Claude pelo Claude Code.")
-                if !RecursosIA.loginAssinatura {
-                    Text("Ainda não disponível. Falta aprovar a decisão técnica e os termos de uso do provedor.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.top, 4)
-        }
-        .font(.caption)
-    }
-
-    private func cartao(nome: String, detalhe: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(nome).font(.callout.weight(.semibold))
-            Text("Não conectado · \(detalhe)").font(.caption).foregroundStyle(.secondary)
-            Button("Conectar") {}
-                .controlSize(.small)
-                .disabled(!RecursosIA.loginAssinatura)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var conversa: some View {
@@ -310,31 +274,9 @@ struct PainelIAView: View {
         }
     }
 
-    private func cartaoBoasVindasChatGPT(email: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(EstadoPainelIA.boasVindasChatGPT(email: email))
-                .font(.caption)
-            HStack(spacing: 12) {
-                Button("Gerir uso") {}
-                    .buttonStyle(.link)
-                    .font(.caption)
-                    .disabled(!RecursosIA.loginAssinatura)
-                Button("Entendi") {
-                    boasVindasDispensada = true
-                    PreferenciasIA.boasVindasChatGPTDispensada = true
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-    }
-
     private func executarAcaoErro(_ acao: AcaoErroIA) {
         switch acao {
-        case .preferencias, .gerirUso, .continuarChatGPT:
+        case .preferencias:
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
     }
@@ -350,18 +292,17 @@ struct PainelIAView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if let linhaAssinatura = EstadoPainelIA.textoAssinatura(provedor: tipo) {
-                    Text(linhaAssinatura)
+                if let linhaCobranca = EstadoPainelIA.textoCobranca(provedor: tipo, saiDoMac: ia.usadoSaiDoMac) {
+                    Text(linhaCobranca)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                if tipo.saiDoMac {
+                if ia.usadoSaiDoMac {
                     Label("O texto deste pedido saiu do Mac.", systemImage: "arrow.up.forward.app")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
-            cartoesAssinatura
             Button("Preferências de IA…") {
                 NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
             }

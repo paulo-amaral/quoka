@@ -230,7 +230,7 @@ final class EscolhaIATests: XCTestCase {
     }
 
     func testSoApiSaiDoMac() {
-        XCTAssertEqual(TipoProvedorIA.allCases.filter(\.saiDoMac), [.apiUsuario])
+        XCTAssertEqual(TipoProvedorIA.allCases.filter(\.saiDoMac), [.openAI, .anthropic, .apiUsuario])
     }
 }
 
@@ -287,9 +287,36 @@ final class FormatosIATests: XCTestCase {
                        "https://api.exemplo.com/v1/chat/completions")
         XCTAssertEqual(FormatoCompativel.urlChat(base: "http://localhost:8080/v1")?.absoluteString,
                        "http://localhost:8080/v1/chat/completions")
+        XCTAssertEqual(FormatoCompativel.urlModels(base: "http://localhost:1234/v1")?.absoluteString,
+                       "http://localhost:1234/v1/models")
         XCTAssertNil(FormatoCompativel.urlChat(base: "http://api.exemplo.com/v1"))
         XCTAssertNil(FormatoCompativel.urlChat(base: "ftp://x"))
         XCTAssertNil(FormatoCompativel.urlChat(base: "não é url"))
+    }
+
+    func testCompativelListaModelos() throws {
+        let json = #"{"data":[{"id":"llama-3.2-3b"},{"id":"qwen2.5-7b"}]}"#
+        let modelos = try FormatoCompativel.modelosDaResposta(Data(json.utf8))
+        XCTAssertEqual(modelos, ["llama-3.2-3b", "qwen2.5-7b"])
+    }
+
+    func testAnthropicCorpoEResposta() throws {
+        let dados = try FormatoAnthropic.corpo(modelo: "claude-3-5-sonnet-latest", prompt: Prompt(sistema: "s", usuario: "u"), transmitir: false)
+        let json = try JSONSerialization.jsonObject(with: dados) as! [String: Any]
+        XCTAssertEqual(json["model"] as? String, "claude-3-5-sonnet-latest")
+        XCTAssertEqual(json["system"] as? String, "s")
+        XCTAssertEqual(json["stream"] as? Bool, false)
+        let resposta = #"{"content":[{"type":"text","text":"olá (p. 1)"}]}"#
+        XCTAssertEqual(try FormatoAnthropic.textoDaResposta(Data(resposta.utf8)), "olá (p. 1)")
+    }
+
+    func testAnthropicSSE() throws {
+        let delta = try FormatoAnthropic.interpretarLinhaSSE(#"data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"parte"}}"#)
+        XCTAssertEqual(delta?.texto, "parte")
+        XCTAssertEqual(delta?.fim, false)
+        let fim = try FormatoAnthropic.interpretarLinhaSSE(#"data: {"type":"message_stop"}"#)
+        XCTAssertEqual(fim?.fim, true)
+        XCTAssertEqual(FormatoAnthropic.urlMessages()?.absoluteString, "https://api.anthropic.com/v1/messages")
     }
 }
 

@@ -15,6 +15,7 @@ final class ControladorIA: ObservableObject {
     /// Aviso fora da conversa (ex.: nenhum PDF aberto).
     @Published private(set) var aviso: String?
     @Published private(set) var usado: TipoProvedorIA?
+    @Published private(set) var usadoSaiDoMac = false
     @Published private(set) var modeloUsado: String?
     @Published private(set) var progressoPreparacao: ProgressoPreparacao?
     /// Chamado quando a conversa termina, é parada ou apagada (para gravar no histórico local).
@@ -26,6 +27,7 @@ final class ControladorIA: ObservableObject {
         tarefa?.cancel()
         aviso = nil
         usado = nil
+        usadoSaiDoMac = false
         modeloUsado = nil
         progressoPreparacao = nil
         conversa.enviarPergunta(texto)
@@ -51,8 +53,9 @@ final class ControladorIA: ObservableObject {
 
     func acrescentar(_ trecho: String) { conversa.acrescentar(trecho) }
     func definir(_ texto: String) { conversa.definirResposta(texto) }
-    func marcarUsado(_ tipo: TipoProvedorIA, modelo: String? = nil) {
+    func marcarUsado(_ tipo: TipoProvedorIA, modelo: String? = nil, saiDoMac: Bool? = nil) {
         usado = tipo
+        usadoSaiDoMac = saiDoMac ?? tipo.saiDoMac
         modeloUsado = modelo
     }
     func definirProgresso(atual: Int, total: Int) {
@@ -80,6 +83,7 @@ final class ControladorIA: ObservableObject {
         guard !ocupado else { return }
         conversa.limpar()
         usado = nil
+        usadoSaiDoMac = false
         modeloUsado = nil
         progressoPreparacao = nil
         aviso = nil
@@ -92,6 +96,7 @@ final class ControladorIA: ObservableObject {
         ocupado = false
         progressoPreparacao = nil
         usado = nil
+        usadoSaiDoMac = false
         modeloUsado = nil
         aviso = nil
         conversa.restaurar(mensagens)

@@ -17,38 +17,13 @@ final class EstadoPainelIATests: XCTestCase {
         XCTAssertEqual(EstadoPainelIA.textoProgresso(atual: -1, total: 0), "A procurar no texto · 0 / 1 páginas")
     }
 
-    func testTextoAssinaturaECobranca() {
-        XCTAssertEqual(
-            EstadoPainelIA.textoAssinatura(provedor: nil, assinatura: .chatGPT),
-            "Usando o seu plano ChatGPT · Gerir uso"
-        )
-        XCTAssertEqual(
-            EstadoPainelIA.textoAssinatura(provedor: nil, assinatura: .claude),
-            "Usando a sua assinatura Claude via Claude Code"
-        )
-        XCTAssertEqual(
-            EstadoPainelIA.textoAssinatura(provedor: .apiUsuario),
-            "Cobrado pelo seu provedor"
-        )
-        XCTAssertNil(EstadoPainelIA.textoAssinatura(provedor: .ollama))
-        XCTAssertNil(EstadoPainelIA.textoAssinatura(provedor: .aparelho))
-    }
-
-    func testBoasVindasChatGPT() {
-        XCTAssertEqual(
-            EstadoPainelIA.boasVindasChatGPT(email: "ana@exemplo.com"),
-            "Ligado como ana@exemplo.com. As perguntas usam o seu plano ChatGPT."
-        )
-        XCTAssertFalse(EstadoPainelIA.mostrarBoasVindasChatGPT(flagAtiva: false, conectado: true, jaDispensada: false))
-        XCTAssertTrue(EstadoPainelIA.mostrarBoasVindasChatGPT(flagAtiva: true, conectado: true, jaDispensada: false))
-        XCTAssertFalse(EstadoPainelIA.mostrarBoasVindasChatGPT(flagAtiva: true, conectado: true, jaDispensada: true))
-    }
-
-    func testAcoesErroAssinatura() {
-        XCTAssertEqual(CodigoErroAssinatura.usageLimit.acao, .gerirUso)
-        XCTAssertEqual(CodigoErroAssinatura.usageLimit.acao.titulo, "Gerir uso")
-        XCTAssertEqual(CodigoErroAssinatura.signedOut.acao, .continuarChatGPT)
-        XCTAssertEqual(CodigoErroAssinatura.signedOut.acao.titulo, "Continuar com ChatGPT")
-        XCTAssertEqual(AcaoErroIA.preferencias.titulo, "Abrir Preferências de IA…")
+    func testTextoCobrancaPorProvedor() {
+        XCTAssertEqual(EstadoPainelIA.textoCobranca(provedor: .openAI, saiDoMac: true), "Cobrado pelo seu provedor")
+        XCTAssertEqual(EstadoPainelIA.textoCobranca(provedor: .anthropic, saiDoMac: true), "Cobrado pelo seu provedor")
+        XCTAssertEqual(EstadoPainelIA.textoCobranca(provedor: .apiUsuario, saiDoMac: true), "Cobrado pelo seu provedor")
+        XCTAssertNil(EstadoPainelIA.textoCobranca(provedor: .apiUsuario, saiDoMac: false))
+        XCTAssertNil(EstadoPainelIA.textoCobranca(provedor: .lmStudio, saiDoMac: false))
+        XCTAssertNil(EstadoPainelIA.textoCobranca(provedor: .ollama, saiDoMac: false))
+        XCTAssertNil(EstadoPainelIA.textoCobranca(provedor: .aparelho, saiDoMac: false))
     }
 }

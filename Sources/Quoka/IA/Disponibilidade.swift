@@ -8,10 +8,19 @@ enum Disponibilidade {
     static func atual() async -> DisponibilidadeIA {
         let capacidades = Capabilities(onDeviceAI: EstadoAparelho.verificar().disponivel)
         let ollama = await ollamaRodando() && !PreferenciasIA.ollamaModelo.isEmpty
+        let lmStudio = await (lmStudioModelos() != nil) && !PreferenciasIA.lmStudioModelo.isEmpty
+        let openAI = Chaveiro.existe(conta: .openAI)
+        let anthropic = Chaveiro.existe(conta: .anthropic)
         let api = FormatoCompativel.urlChat(base: PreferenciasIA.apiEndereco) != nil
             && !PreferenciasIA.apiModelo.isEmpty
-            && Chaveiro.existe()
-        return DisponibilidadeIA(aparelho: capacidades.onDeviceAI, ollama: ollama, apiConfigurada: api)
+        return DisponibilidadeIA(
+            aparelho: capacidades.onDeviceAI,
+            ollama: ollama,
+            lmStudio: lmStudio,
+            openAI: openAI,
+            anthropic: anthropic,
+            apiConfigurada: api
+        )
     }
 
     /// Ollama responde em /api/tags. Tempo curto, para não travar a escolha.
@@ -27,6 +36,20 @@ enum Disponibilidade {
         }
     }
 
+    /// LM Studio lista modelos em GET /v1/models.
+    static func lmStudioModelos(base: String? = nil) async -> [String]? {
+        guard let url = FormatoCompativel.urlModels(base: base ?? PreferenciasIA.lmStudioEndereco) else { return nil }
+        var pedido = URLRequest(url: url)
+        pedido.timeoutInterval = 1.5
+        do {
+            let (dados, resposta) = try await URLSession.shared.data(for: pedido)
+            guard (resposta as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return try FormatoCompativel.modelosDaResposta(dados)
+        } catch {
+            return nil
+        }
+    }
+
     /// Provedor para uma pergunta ou resumo. Antes de enviar texto para fora do Mac, pede permissão.
     static func escolherProvedor() async throws -> ProvedorIA {
         let modo = PreferenciasIA.modo
@@ -34,17 +57,28 @@ enum Disponibilidade {
         guard let tipo = EscolhaIA.escolher(modo: modo, disponibilidade: disponibilidade) else {
             switch modo {
             case .automatico:
-                throw ErroIA.indisponivel("Nenhum provedor de IA está pronto. Use uma destas opções: Apple Intelligence (macOS 26 ou mais novo, com a função ligada), Ollama rodando neste Mac ou uma chave de API própria. Configure em Preferências (⌘,). O resto do app funciona normalmente.")
+                throw ErroIA.indisponivel("Nenhum provedor de IA está pronto. Use Apple Intelligence, Ollama, LM Studio ou uma chave de API em Preferências (⌘,).")
             case .aparelho:
                 throw ErroIA.indisponivel(EstadoAparelho.verificar().motivo)
-            case .ollama, .apiUsuario:
+            case .ollama:
+                if PreferenciasIA.ollamaModelo.isEmpty {
+                    throw ErroIA.naoConfigurado(modo.nome)
+                }
+                throw ErroIA.indisponivel("Abra o Ollama e ligue o servidor local.")
+            case .lmStudio:
+                if PreferenciasIA.lmStudioModelo.isEmpty {
+                    throw ErroIA.naoConfigurado(modo.nome)
+                }
+                throw ErroIA.indisponivel("Abra o LM Studio e ligue o servidor local.")
+            case .openAI, .anthropic, .apiUsuario:
                 throw ErroIA.naoConfigurado(modo.nome)
             }
         }
         let provedor = try FabricaProvedor.criar(tipo)
-        if tipo.saiDoMac, let destino = FormatoCompativel.urlChat(base: PreferenciasIA.apiEndereco) {
-            if EscolhaIA.exigeAutorizacao(tipo, jaAutorizado: PreferenciasIA.autorizadoPara(destino)) {
-                guard Autorizacao.pedirEnvio(para: destino) else { throw ErroIA.consentimentoNecessario }
+        let sai = PreferenciasIA.saiDoMac(tipo)
+        if sai, let destino = FabricaProvedor.urlDestino(para: tipo) {
+            if EscolhaIA.exigeAutorizacao(tipo, jaAutorizado: PreferenciasIA.autorizadoPara(destino), saiDoMac: sai) {
+                guard Autorizacao.pedirEnvio(para: destino, provedor: tipo.nome) else { throw ErroIA.consentimentoNecessario }
                 PreferenciasIA.autorizar(destino)
             }
         }
@@ -72,12 +106,12 @@ enum Disponibilidade {
 /// Pergunta de autorização antes de o texto do PDF sair do Mac.
 @MainActor
 enum Autorizacao {
-    static func pedirEnvio(para destino: URL) -> Bool {
+    static func pedirEnvio(para destino: URL, provedor: String) -> Bool {
         let servico = destino.host ?? destino.absoluteString
         let alerta = NSAlert()
         alerta.alertStyle = .warning
-        alerta.messageText = "Enviar o texto do PDF para fora deste Mac?"
-        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), usando a sua chave de API. Depois disso, o texto segue as regras desse serviço. O Quoka não guarda esse texto. O Apple Intelligence e o Ollama neste Mac não enviam nada para fora."
+        alerta.messageText = "Enviar o texto do PDF para \(provedor)?"
+        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), usando a sua chave de API. Depois disso, o texto segue as regras desse serviço. O Quoka não guarda esse texto."
         alerta.addButton(withTitle: "Permitir")
         alerta.addButton(withTitle: "Cancelar")
         return alerta.runModal() == .alertFirstButtonReturn

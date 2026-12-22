@@ -1,16 +1,26 @@
 import SwiftUI
 import QuokaCore
 
-/// Preferências de IA (⌘,): provedor, Ollama, chave de API e teste de conexão.
+/// Preferências de IA (⌘,): provedor, locais (Ollama, LM Studio), APIs por chave e histórico.
 struct PreferenciasIAView: View {
     @AppStorage(PreferenciasIA.chaveModo) private var modoBruto = ModoIA.automatico.rawValue
     @AppStorage(PreferenciasIA.chaveOllamaEndereco) private var ollamaEndereco = "http://localhost:11434"
     @AppStorage(PreferenciasIA.chaveOllamaModelo) private var ollamaModelo = ""
+    @AppStorage(PreferenciasIA.chaveLMStudioEndereco) private var lmStudioEndereco = "http://localhost:1234/v1"
+    @AppStorage(PreferenciasIA.chaveLMStudioModelo) private var lmStudioModelo = ""
+    @AppStorage(PreferenciasIA.chaveOpenAIModelo) private var openAIModelo = "gpt-4o-mini"
+    @AppStorage(PreferenciasIA.chaveAnthropicModelo) private var anthropicModelo = "claude-3-5-sonnet-latest"
     @AppStorage(PreferenciasIA.chaveApiEndereco) private var apiEndereco = ""
     @AppStorage(PreferenciasIA.chaveApiModelo) private var apiModelo = ""
 
-    @State private var chave = ""
-    @State private var chaveSalva = Chaveiro.existe()
+    @State private var chaveOpenAI = ""
+    @State private var temChaveOpenAI = Chaveiro.existe(conta: .openAI)
+    @State private var chaveAnthropic = ""
+    @State private var temChaveAnthropic = Chaveiro.existe(conta: .anthropic)
+    @State private var chaveCompat = ""
+    @State private var temChaveCompat = Chaveiro.existe(conta: .apiUsuario)
+
+    @State private var modelosLMStudio: [String] = []
     @State private var resultadoTeste: String?
     @State private var testando = false
     @State private var estadoAparelho = EstadoAparelho.verificar().motivo
@@ -30,7 +40,7 @@ struct PreferenciasIAView: View {
                 Picker("Usar", selection: modo) {
                     ForEach(ModoIA.allCases, id: \.self) { Text($0.nome).tag($0) }
                 }
-                Text("Automático tenta, nesta ordem: Apple Intelligence, Ollama neste Mac e, por último, sua chave de API. Texto do PDF só sai do Mac pela chave de API, e só depois da sua permissão.")
+                Text("Automático tenta: Apple Intelligence, Ollama, LM Studio e, por último, APIs externas. Nada sai do Mac sem a sua permissão.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -42,28 +52,57 @@ struct PreferenciasIAView: View {
 
             Section("Ollama (neste Mac)") {
                 TextField("Endereço", text: $ollamaEndereco)
-                TextField("Modelo instalado (ex.: o nome que aparece em ollama list)", text: $ollamaModelo)
-                Text("Só aceita endereços do próprio Mac (localhost). Nada é instalado pelo Quoka.")
+                TextField("Modelo instalado (ex.: llama3.2)", text: $ollamaModelo)
+                Text("Só aceita endereços do próprio Mac (localhost).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Chave de API própria") {
-                TextField("Endereço (ex.: https://api.exemplo.com/v1)", text: $apiEndereco)
-                TextField("Modelo", text: $apiModelo)
-                SecureField(chaveSalva ? "Chave salva (digite para trocar)" : "Chave", text: $chave)
+            Section("LM Studio") {
+                TextField("Endereço", text: $lmStudioEndereco)
                 HStack {
-                    Button("Salvar chave") { salvarChave() }
-                        .disabled(chave.isEmpty)
-                    Button("Apagar chave", role: .destructive) {
-                        Chaveiro.apagar()
-                        chaveSalva = false
-                    }
-                    .disabled(!chaveSalva)
+                    TextField("Modelo", text: $lmStudioModelo)
+                    Button("Listar modelos") { listarLMStudio() }
                 }
-                Text("A chave fica no Keychain do macOS. Não é gravada em arquivos, preferências comuns nem registros.")
+                if !modelosLMStudio.isEmpty {
+                    Picker("Modelos encontrados", selection: $lmStudioModelo) {
+                        ForEach(modelosLMStudio, id: \.self) { Text($0).tag($0) }
+                    }
+                }
+                Text("Quando aponta para localhost, o texto não sai do Mac.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("OpenAI (API)") {
+                TextField("Modelo", text: $openAIModelo)
+                campoChave(
+                    texto: $chaveOpenAI,
+                    salva: $temChaveOpenAI,
+                    conta: .openAI,
+                    rotulo: "OpenAI"
+                )
+            }
+
+            Section("Anthropic (API)") {
+                TextField("Modelo", text: $anthropicModelo)
+                campoChave(
+                    texto: $chaveAnthropic,
+                    salva: $temChaveAnthropic,
+                    conta: .anthropic,
+                    rotulo: "Anthropic"
+                )
+            }
+
+            Section("Compatível com OpenAI (URL própria)") {
+                TextField("Endereço (ex.: https://api.exemplo.com/v1)", text: $apiEndereco)
+                TextField("Modelo", text: $apiModelo)
+                campoChave(
+                    texto: $chaveCompat,
+                    salva: $temChaveCompat,
+                    conta: .apiUsuario,
+                    rotulo: "Compatível (opcional)"
+                )
             }
 
             Section("Conversas guardadas") {
@@ -80,22 +119,10 @@ struct PreferenciasIAView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if RecursosIA.loginAssinatura {
-                Section("ChatGPT") {
-                    Button("Terminar sessão do ChatGPT", role: .destructive) {
-                        Chaveiro.apagar()
-                        resultadoTeste = "Sessão do ChatGPT encerrada."
-                    }
-                    Text("Apaga os tokens do Keychain do macOS.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
             Section("Teste") {
                 Button("Testar conexão") { testar() }
                     .disabled(testando)
-                Text("Envia só uma frase curta de teste ao endereço configurado, nunca texto do PDF.")
+                Text("Envia só uma frase de teste ao provedor escolhido, nunca texto do PDF.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if testando {
@@ -104,13 +131,10 @@ struct PreferenciasIAView: View {
                 if let resultadoTeste {
                     Text(resultadoTeste)
                 }
-                Text("O teste envia só uma frase de teste. Nenhum trecho do PDF é enviado.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 640)
+        .frame(width: 500, height: 680)
         .onAppear { contagemConversas = ArmazemConversas.contagem }
         .alert("Apagar todas as conversas?", isPresented: $confirmandoApagarConversas) {
             Button("Cancelar", role: .cancel) {}
@@ -123,14 +147,41 @@ struct PreferenciasIAView: View {
         }
     }
 
-    private func salvarChave() {
-        guard Chaveiro.salvar(chave) else {
-            resultadoTeste = "Não consegui salvar a chave no Keychain. Tente de novo."
-            return
+    @ViewBuilder
+    private func campoChave(texto: Binding<String>, salva: Binding<Bool>, conta: ContaChaveiro, rotulo: String) -> some View {
+        SecureField(salva.wrappedValue ? "Chave salva (digite para trocar)" : "Chave (\(rotulo))", text: texto)
+        HStack {
+            Button("Salvar chave") {
+                guard Chaveiro.salvar(texto.wrappedValue, conta: conta) else {
+                    resultadoTeste = "Não consegui salvar a chave no Keychain. Tente de novo."
+                    return
+                }
+                texto.wrappedValue = ""
+                salva.wrappedValue = true
+                resultadoTeste = "Chave salva no Keychain."
+            }
+            .disabled(texto.wrappedValue.isEmpty)
+            Button("Apagar chave", role: .destructive) {
+                Chaveiro.apagar(conta: conta)
+                salva.wrappedValue = false
+            }
+            .disabled(!salva.wrappedValue)
         }
-        chave = ""
-        chaveSalva = true
-        resultadoTeste = "Chave salva no Keychain."
+    }
+
+    private func listarLMStudio() {
+        resultadoTeste = nil
+        Task {
+            if let lista = await Disponibilidade.lmStudioModelos(base: lmStudioEndereco) {
+                modelosLMStudio = lista
+                if lmStudioModelo.isEmpty, let primeiro = lista.first {
+                    lmStudioModelo = primeiro
+                }
+                resultadoTeste = lista.isEmpty ? "LM Studio ligado, mas nenhum modelo carregado." : "\(lista.count) modelo(s) encontrado(s) no LM Studio."
+            } else {
+                resultadoTeste = "Abra o LM Studio e ligue o servidor local."
+            }
+        }
     }
 
     private func testar() {

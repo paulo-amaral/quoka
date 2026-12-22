@@ -6,16 +6,31 @@ public enum TipoProvedorIA: String, Codable, CaseIterable, Sendable {
     case aparelho
     /// Ollama rodando neste Mac. Nada sai do Mac.
     case ollama
-    /// Endpoint compatível com OpenAI configurado pelo usuário. O texto sai do Mac.
+    /// LM Studio (servidor compatível com OpenAI, padrão localhost:1234/v1).
+    case lmStudio
+    /// OpenAI oficial (api.openai.com), com chave no Keychain.
+    case openAI
+    /// Anthropic oficial (api.anthropic.com), com chave no Keychain.
+    case anthropic
+    /// Endpoint compatível com OpenAI configurado pelo usuário (chave opcional).
     case apiUsuario
 
-    public var saiDoMac: Bool { self == .apiUsuario }
+    /// Verdadeiro para provedores em nuvem fixa. Para LM Studio e Compatível, depende da URL.
+    public var saiDoMac: Bool {
+        switch self {
+        case .aparelho, .ollama, .lmStudio: return false
+        case .openAI, .anthropic, .apiUsuario: return true
+        }
+    }
 
     public var nome: String {
         switch self {
         case .aparelho: return "Apple Intelligence (no aparelho)"
         case .ollama: return "Ollama (neste Mac)"
-        case .apiUsuario: return "Chave de API própria"
+        case .lmStudio: return "LM Studio"
+        case .openAI: return "OpenAI (API)"
+        case .anthropic: return "Anthropic (API)"
+        case .apiUsuario: return "Compatível com OpenAI"
         }
     }
 }

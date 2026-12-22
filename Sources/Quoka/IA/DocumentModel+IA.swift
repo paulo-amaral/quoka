@@ -68,7 +68,11 @@ extension DocumentModel {
             let trechos = try await self.coletarTrechos(paginas: nil, total: total, controle: controle)
             guard !trechos.isEmpty else { throw ErroIA.semTexto }
             let provedor = try await Disponibilidade.escolherProvedor()
-            controle.marcarUsado(provedor.tipo, modelo: PreferenciasIA.modeloAtivo(para: provedor.tipo))
+            controle.marcarUsado(
+                provedor.tipo,
+                modelo: PreferenciasIA.modeloAtivo(para: provedor.tipo),
+                saiDoMac: PreferenciasIA.saiDoMac(provedor.tipo)
+            )
             let escolhidos = Relevancia.selecionar(
                 consulta: enviado,
                 trechos: trechos,
@@ -123,7 +127,11 @@ extension DocumentModel {
             let trechos = try await self.coletarTrechos(paginas: indices, total: doc.pageCount, controle: controle)
             guard !trechos.isEmpty else { throw ErroIA.semTexto }
             let provedor = try await Disponibilidade.escolherProvedor()
-            controle.marcarUsado(provedor.tipo, modelo: PreferenciasIA.modeloAtivo(para: provedor.tipo))
+            controle.marcarUsado(
+                provedor.tipo,
+                modelo: PreferenciasIA.modeloAtivo(para: provedor.tipo),
+                saiDoMac: PreferenciasIA.saiDoMac(provedor.tipo)
+            )
             let resumo = try await Resumidor.resumir(trechos, provedor: provedor)
             controle.definir(resumo)
         }
