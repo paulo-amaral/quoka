@@ -67,6 +67,9 @@ struct PreferenciasIAView: View {
             Section("Teste") {
                 Button("Testar conexão") { testar() }
                     .disabled(testando)
+                Text("Envia só uma frase curta de teste ao endereço configurado, nunca texto do PDF.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 if testando {
                     ProgressView().controlSize(.small)
                 }

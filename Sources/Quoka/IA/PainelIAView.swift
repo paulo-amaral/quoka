@@ -49,7 +49,7 @@ struct PainelIAView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if !ia.resposta.isEmpty {
-                        Text(Self.comLinks(ia.resposta))
+                        Text(Self.comLinks(ia.resposta, total: modelo.totalPaginas))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -101,13 +101,17 @@ struct PainelIAView: View {
     }
 
     /// Transforma "p. 12" da resposta em link. Texto comum continua igual.
-    static func comLinks(_ texto: String) -> AttributedString {
+    static func comLinks(_ texto: String, total: Int) -> AttributedString {
         var saida = AttributedString()
         for segmento in Citacoes.segmentos(texto) {
             switch segmento {
             case .texto(let trecho):
                 saida.append(AttributedString(trecho))
             case .pagina(let numero):
+                guard numero >= 1, numero <= total else {
+                    saida.append(AttributedString("p. \(numero) (página inexistente)"))
+                    continue
+                }
                 var link = AttributedString("p. \(numero)")
                 link.link = URL(string: "\(esquemaPagina):\(numero)")
                 saida.append(link)
