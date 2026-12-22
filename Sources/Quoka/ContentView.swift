@@ -52,9 +52,9 @@ struct ContentView: View {
                         HStack(spacing: 10) {
                             ProgressView(value: progresso)
                                 .frame(width: 200)
-                                .accessibilityLabel("Reconhecendo texto")
+                                .accessibilityLabel(modelo.tituloProgresso)
                                 .accessibilityValue("\(Int(progresso * 100)) por cento")
-                            Text("Reconhecendo texto… \(Int(progresso * 100))%")
+                            Text("\(modelo.tituloProgresso) \(Int(progresso * 100))%")
                                 .monospacedDigit()
                             Button("Cancelar") { modelo.cancelarOCR() }
                         }

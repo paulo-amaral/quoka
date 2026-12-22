@@ -81,7 +81,9 @@ final class DocumentModel: ObservableObject {
     /// Texto reconhecido pelo OCR, por índice de página (começa em 0). Some ao mudar ou abrir o documento.
     var camadaOCR: [Int: String] = [:]
     /// Progresso do OCR, de 0 a 1. Nil quando nenhum OCR está rodando.
+    /// Progresso da leitura com o Vision: OCR ou detecção de campos. Um de cada vez, com o mesmo Cancelar.
     @Published var ocrProgresso: Double?
+    @Published var tituloProgresso = "Reconhecendo texto…"
     var ocrTarefa: Task<Void, Never>?
 
     init() {

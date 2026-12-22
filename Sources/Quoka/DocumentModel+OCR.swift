@@ -14,6 +14,7 @@ extension DocumentModel {
         }
 
         ocrProgresso = 0
+        tituloProgresso = "Reconhecendo texto…"
         ocrTarefa = Task { [self] in
             var lidas: [Int: [LinhaOCR]] = [:]
             var falhas = 0

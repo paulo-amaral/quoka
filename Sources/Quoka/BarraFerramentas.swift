@@ -221,6 +221,10 @@ extension Comando {
                 [Comando(titulo: "Assinar…", simbolo: "signature", ajuda: "Coloca uma assinatura desenhada ou de imagem",
                          atalho: KeyboardShortcut("s", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.assinando = true }),
+                 Comando(titulo: "Detectar campos", simbolo: "rectangle.and.text.magnifyingglass",
+                         ajuda: "Acha linhas, caixas e rótulos e cria campos para preencher",
+                         desabilitado: semDocumento || modelo.ocrProgresso != nil,
+                         acao: { modelo.detectarCamposFormulario() }),
                  Comando(titulo: "Limpar formulário", simbolo: "arrow.counterclockwise", ajuda: "Apaga o que foi preenchido nos campos",
                          desabilitado: semDocumento, acao: { modelo.limparFormulario() })],
             ]

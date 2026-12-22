@@ -80,17 +80,43 @@ enum CamadaTexto {
 
     /// Caixa da linha (tela, girada, origem em cima à esquerda) convertida para a mídia (origem em baixo à esquerda).
     static func caixaNaMidia(_ linha: LinhaOCR, midia: CGRect, rotacao: Int) -> CGRect {
+        caixaNaMidia(x: linha.x, y: linha.y, largura: linha.largura, altura: linha.altura, midia: midia, rotacao: rotacao)
+    }
+
+    /// Qualquer caixa normalizada da tela (girada, origem em cima à esquerda) convertida para a mídia (origem em baixo à esquerda).
+    static func caixaNaMidia(x: Double, y: Double, largura: Double, altura: Double, midia: CGRect, rotacao: Int) -> CGRect {
         let tela = tamanhoNaTela(largura: midia.width, altura: midia.height, rotacao: rotacao)
-        let canto1 = mapearParaMidia(x: linha.x * tela.width, y: linha.y * tela.height, mediaW: midia.width, mediaH: midia.height, rotacao: rotacao)
+        let canto1 = mapearParaMidia(x: x * tela.width, y: y * tela.height, mediaW: midia.width, mediaH: midia.height, rotacao: rotacao)
         let canto2 = mapearParaMidia(
-            x: (linha.x + linha.largura) * tela.width,
-            y: (linha.y + linha.altura) * tela.height,
+            x: (x + largura) * tela.width,
+            y: (y + altura) * tela.height,
             mediaW: midia.width, mediaH: midia.height, rotacao: rotacao
         )
         let x0 = min(canto1.x, canto2.x), x1 = max(canto1.x, canto2.x)
         let y0 = min(canto1.y, canto2.y), y1 = max(canto1.y, canto2.y)
         // Os cantos já estão em origem em cima. CoreGraphics usa origem em baixo, então y sobe a partir do fundo da mídia.
         return CGRect(x: midia.minX + x0, y: midia.minY + midia.height - y1, width: x1 - x0, height: y1 - y0)
+    }
+
+    /// O caminho inverso de `caixaNaMidia`: retângulo da mídia (origem em baixo) para caixa normalizada da tela.
+    static func caixaNaTela(_ r: CGRect, midia: CGRect, rotacao: Int) -> RetanguloDetectado {
+        let tela = tamanhoNaTela(largura: midia.width, altura: midia.height, rotacao: rotacao)
+        // Cantos na mídia com origem em cima, depois girados para a tela.
+        let cantos = [
+            CGPoint(x: r.minX - midia.minX, y: midia.height - (r.maxY - midia.minY)),
+            CGPoint(x: r.maxX - midia.minX, y: midia.height - (r.minY - midia.minY)),
+        ].map { p -> CGPoint in
+            switch normalizada(rotacao) {
+            case 90: return CGPoint(x: midia.height - p.y, y: p.x)
+            case 180: return CGPoint(x: midia.width - p.x, y: midia.height - p.y)
+            case 270: return CGPoint(x: p.y, y: midia.width - p.x)
+            default: return p
+            }
+        }
+        let x0 = min(cantos[0].x, cantos[1].x), x1 = max(cantos[0].x, cantos[1].x)
+        let y0 = min(cantos[0].y, cantos[1].y), y1 = max(cantos[0].y, cantos[1].y)
+        return RetanguloDetectado(x: x0 / tela.width, y: y0 / tela.height,
+                                  largura: (x1 - x0) / tela.width, altura: (y1 - y0) / tela.height)
     }
 
     /// Ponto na tela (girada, origem em cima à esquerda) para o ponto correspondente na mídia (origem em cima à esquerda).
