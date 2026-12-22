@@ -9,12 +9,18 @@ struct PainelIAView: View {
     @State private var confirmandoNova = false
     @State private var copiado = false
     @State private var modoEscolhido: ModoIA = PreferenciasIA.modo
+    @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
 
     private static let esquemaPagina = "quoka-pagina"
     private static let sugestoes = [
         "Resumir o documento",
         "Quais são os pontos principais?",
         "Há prazos ou valores?",
+    ]
+    private static let sugestoesTrecho = [
+        "Explicar em palavras simples",
+        "Por que isto importa?",
+        "Resumir este trecho",
     ]
 
     var body: some View {
@@ -151,7 +157,8 @@ struct PainelIAView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Pergunte algo sobre o documento ou peça um resumo. As respostas citam a página, como (p. 12); clique nela para ir até lá.")
                 .foregroundStyle(.secondary)
-            ForEach(Self.sugestoes, id: \.self) { texto in
+            let lista = modelo.textoSelecionado().isEmpty ? Self.sugestoes : Self.sugestoesTrecho
+            ForEach(lista, id: \.self) { texto in
                 Button(texto) { sugerir(texto) }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -197,7 +204,11 @@ struct PainelIAView: View {
 
     private var indicadorPensando: some View {
         HStack(spacing: 6) {
-            ProgressView().controlSize(.small)
+            if reduzirMovimento {
+                Image(systemName: "ellipsis").foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
             Text("A pensar…")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -257,6 +268,9 @@ struct PainelIAView: View {
     private func sugerir(_ texto: String) {
         if texto == "Resumir o documento" {
             modelo.resumirIA(paginasSelecionadas: false)
+        } else if Self.sugestoesTrecho.contains(texto) {
+            let pedido = texto == "Resumir este trecho" ? "Resuma este trecho em poucas frases" : texto
+            modelo.perguntarSobreSelecao(pedido)
         } else {
             ia.pergunta = texto
             modelo.perguntarIA()
