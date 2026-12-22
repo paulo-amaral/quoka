@@ -6,7 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BarraSuperior()
+            BarraFerramentas()
             Divider()
             HStack(spacing: 0) {
                 if modelo.barraLateralVisivel {
@@ -78,6 +78,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 600)
+        .navigationTitle(modelo.titulo + (modelo.temAlteracoes ? " •" : ""))
         .sheet(isPresented: $modelo.juntando) { JuntarPDFsView() }
         .sheet(isPresented: $modelo.protegendo) { ProtegerView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
@@ -105,45 +106,6 @@ struct ContentView: View {
             }
             return true
         }
-    }
-}
-
-private struct BarraSuperior: View {
-    @EnvironmentObject var modelo: DocumentModel
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Button { modelo.barraLateralVisivel.toggle() } label: {
-                Image(systemName: "sidebar.left")
-            }
-            .help(modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral")
-            .accessibilityLabel("Mostrar ou ocultar barra lateral")
-
-            Text(modelo.titulo + (modelo.temAlteracoes ? " •" : ""))
-                .font(.headline)
-                .lineLimit(1)
-
-            Spacer()
-
-            Button {
-                if modelo.desenho.ativo { modelo.sairDesenhar() } else { modelo.entrarDesenhar() }
-            } label: {
-                Image(systemName: modelo.desenho.ativo ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
-            }
-            .disabled(modelo.document == nil || modelo.organizando)
-            .help(modelo.desenho.ativo ? "Sair de Desenhar (V / Esc)" : "Desenhar (D)")
-            .accessibilityLabel("Desenhar")
-
-            Button { modelo.alternarBusca() } label: {
-                Image(systemName: "magnifyingglass")
-            }
-            .help("Buscar (⌘F)")
-            .accessibilityLabel("Buscar")
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 }
 
