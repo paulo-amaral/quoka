@@ -75,6 +75,8 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.juntando) { JuntarPDFsView() }
         .sheet(isPresented: $modelo.protegendo) { ProtegerView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
+        .sheet(isPresented: $modelo.marcando) { MarcarView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.propriedades) { PropriedadesView().environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
         .onAppear { Encerramento.registrar(modelo) }
         .alert(modelo.avisoTitulo, isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {

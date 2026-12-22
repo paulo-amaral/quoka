@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 (em desenvolvimento)
+
+- Menu Marcar, item "Números, marca d'água e carimbo…" (⇧⌘M). Uma folha com prévia da página atual, e tudo é aplicado de uma vez (⌘Z desfaz):
+  - Números de página: 6 posições, formatos "1", "1 de N" e "Página 1", número inicial, tamanho e intervalo de páginas.
+  - Marca d'água de texto ou imagem PNG/JPG: opacidade, ângulo, tamanho, centro ou mosaico, intervalo de páginas.
+  - Cabeçalho e rodapé com {pagina}, {total}, {data} e {arquivo}.
+  - Carimbo na página atual: APROVADO, RASCUNHO, CONFIDENCIAL, PAGO, data de hoje, ou texto livre. É uma anotação de carimbo: move e apaga como as outras.
+- Arquivo > Propriedades…: título, autor, assunto e palavras-chave do PDF. Também desfaz com ⌘Z.
+- Lógica pura (posições, formatos, intervalos, variáveis, mosaico, metadados) no Core, com testes.
+- Limites conhecidos:
+  - A marca d'água em páginas giradas segue o ângulo da mídia, não o da tela.
+  - O carimbo é desenhado pelo app; depois de salvar e reabrir, confirme no app que a aparência se mantém.
+  - Marcas e carimbo ainda não foram testados na interface aqui: confirme no app, incluindo ⌘Z e mover o carimbo.
+  - Os cabeçalhos e rodapés usam Helvetica, sem escolha de fonte.
+
 ## 0.6.0 (em desenvolvimento)
 
 - Reconhecer texto (OCR), no menu Documento: lê as páginas sem texto com o Vision, em português e inglês, com a opção de precisão alta. Mostra a barra de progresso e o botão "Cancelar". Páginas que já têm texto são puladas.

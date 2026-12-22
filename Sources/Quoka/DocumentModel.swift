@@ -39,6 +39,8 @@ final class DocumentModel: ObservableObject {
     @Published var listaJuntar: [URL] = []
     @Published var protegendo = false
     @Published var assinando = false
+    @Published var marcando = false
+    @Published var propriedades = false
     /// Assinatura em posicionamento sobre a página, antes de ser aplicada.
     @Published var colocando: ColocacaoAssinatura?
     /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.

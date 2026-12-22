@@ -34,6 +34,9 @@ struct QuokaApp: App {
                     .disabled(modelo.document == nil)
                 Button("Achatar e salvar como…") { modelo.achatarSalvandoComo() }
                     .disabled(modelo.document == nil)
+                Divider()
+                Button("Propriedades…") { modelo.propriedades = true }
+                    .disabled(modelo.document == nil)
             }
             CommandMenu("Documento") {
                 Button("Reconhecer texto (OCR)") { modelo.reconhecerTextoOCR() }
@@ -95,6 +98,11 @@ struct QuokaApp: App {
                 }
                 Divider()
                 Button("Remover páginas em branco…") { modelo.removerPaginasEmBranco() }
+            }
+            CommandMenu("Marcar") {
+                Button("Números, marca d'água e carimbo…") { modelo.marcando = true }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                    .disabled(modelo.document == nil)
             }
             CommandMenu("Anotar") {
                 Button("Destacar") { modelo.marcarSelecao(.destaque, .amarelo) }
