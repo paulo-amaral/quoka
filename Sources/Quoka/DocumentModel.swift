@@ -1,0 +1,213 @@
+import SwiftUI
+import PDFKit
+import QuokaCore
+
+/// Estado do documento aberto: página, busca, zoom, recentes. Fica no lado da interface.
+@MainActor
+final class DocumentModel: ObservableObject {
+    enum AbaLateral: String, CaseIterable {
+        case paginas = "Páginas"
+        case sumario = "Sumário"
+    }
+
+    struct ItemSumario: Identifiable {
+        let id = UUID()
+        let titulo: String
+        let nivel: Int
+        let destino: PDFDestination?
+    }
+
+    private static let chaveLeitura = "quoka.leitura"
+
+    @Published private(set) var document: PDFDocument?
+    @Published private(set) var url: URL?
+    @Published private(set) var indicePagina = 0
+    @Published private(set) var percentualZoom = 100
+    @Published private(set) var sumario: [ItemSumario] = []
+    @Published private(set) var leitura: Leitura
+    @Published private(set) var cursor = CursorBusca(total: 0)
+    @Published var barraLateralVisivel = true
+    @Published var abaLateral: AbaLateral = .paginas
+    @Published var buscaVisivel = false
+    @Published var termoBusca = ""
+
+    /// Preenchido pela visualização PDF ao ser criada.
+    weak var pdfView: PDFView?
+
+    private var resultados: [PDFSelection] = []
+    private var abrindo = false
+    private var miniaturas: [Int: NSImage] = [:]
+
+    init() {
+        if let dados = UserDefaults.standard.data(forKey: Self.chaveLeitura),
+           let salvo = try? JSONDecoder().decode(Leitura.self, from: dados) {
+            leitura = salvo
+        } else {
+            leitura = Leitura()
+        }
+    }
+
+    var totalPaginas: Int { document?.pageCount ?? 0 }
+
+    var titulo: String { url?.deletingPathExtension().lastPathComponent ?? "Quoka" }
+
+    var recentes: [URL] { leitura.caminhosRecentes.map { URL(fileURLWithPath: $0) } }
+
+    // MARK: Arquivo
+
+    func abrirPainel() {
+        let painel = NSOpenPanel()
+        painel.allowedContentTypes = [.pdf]
+        if painel.runModal() == .OK, let arquivo = painel.url { abrir(arquivo) }
+    }
+
+    func abrir(_ arquivo: URL) {
+        guard let doc = PDFDocument(url: arquivo) else { return }
+        abrindo = true
+        document = doc
+        url = arquivo
+        miniaturas = [:]
+        sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
+        fecharBusca()
+        leitura.abriu(arquivo.path)
+        salvarLeitura()
+
+        let pagina = min(leitura.ultimaPagina(de: arquivo.path), doc.pageCount - 1)
+        pdfView?.document = doc
+        pdfView?.autoScales = true
+        if let p = doc.page(at: max(0, pagina)) { pdfView?.go(to: p) }
+        indicePagina = max(0, pagina)
+        abrindo = false
+        percentualZoom = Int(((pdfView?.scaleFactor ?? 1) * 100).rounded())
+    }
+
+    func limparRecentes() {
+        leitura.limpar()
+        salvarLeitura()
+    }
+
+    // MARK: Páginas
+
+    func ir(paraPagina indice: Int) {
+        guard let p = document?.page(at: indice) else { return }
+        pdfView?.go(to: p)
+        indicePagina = indice
+    }
+
+    func passo(_ delta: Int) {
+        ir(paraPagina: min(max(indicePagina + delta, 0), totalPaginas - 1))
+    }
+
+    func ir(para destino: PDFDestination?) {
+        guard let destino else { return }
+        pdfView?.go(to: destino)
+    }
+
+    func digitouPagina(_ texto: String) {
+        if let indice = CampoPagina.indice(de: texto, total: totalPaginas) {
+            ir(paraPagina: indice)
+        }
+    }
+
+    func miniatura(_ indice: Int) -> NSImage? {
+        if let pronta = miniaturas[indice] { return pronta }
+        guard let pagina = document?.page(at: indice) else { return nil }
+        let imagem = pagina.thumbnail(of: NSSize(width: 120, height: 160), for: .mediaBox)
+        miniaturas[indice] = imagem
+        return imagem
+    }
+
+    /// Chamado quando a visualização troca de página (rolagem ou clique).
+    func paginaMudou() {
+        guard !abrindo, let doc = document, let pagina = pdfView?.currentPage else { return }
+        let indice = doc.index(for: pagina)
+        indicePagina = indice
+        if let caminho = url?.path {
+            leitura.guardouPagina(indice, de: caminho)
+            salvarLeitura()
+        }
+    }
+
+    func escalaMudou() {
+        guard let v = pdfView else { return }
+        percentualZoom = Int((v.scaleFactor * 100).rounded())
+    }
+
+    // MARK: Zoom e giro
+
+    func zoom(aumentar: Bool) {
+        guard let v = pdfView, document != nil else { return }
+        v.autoScales = false
+        v.scaleFactor = DegrausZoom.ajustado(v.scaleFactor, aumentar: aumentar)
+    }
+
+    func girarPagina() {
+        guard let pagina = pdfView?.currentPage else { return }
+        pagina.rotation = (pagina.rotation + 90) % 360
+        pdfView?.layoutDocumentView()
+    }
+
+    // MARK: Busca
+
+    func alternarBusca() {
+        if buscaVisivel { fecharBusca() } else { buscaVisivel = true }
+    }
+
+    func fecharBusca() {
+        buscaVisivel = false
+        resultados = []
+        cursor = CursorBusca(total: 0)
+        pdfView?.highlightedSelections = nil
+        pdfView?.setCurrentSelection(nil, animate: false)
+    }
+
+    func buscar() {
+        guard let doc = document, !termoBusca.isEmpty else {
+            resultados = []
+            cursor = CursorBusca(total: 0)
+            pdfView?.highlightedSelections = nil
+            pdfView?.setCurrentSelection(nil, animate: false)
+            return
+        }
+        resultados = doc.findString(termoBusca, withOptions: .caseInsensitive)
+        cursor = CursorBusca(total: resultados.count)
+        pdfView?.highlightedSelections = resultados.isEmpty ? nil : resultados
+        mostrarResultado()
+    }
+
+    func proximoResultado() {
+        cursor.proximo()
+        mostrarResultado()
+    }
+
+    func resultadoAnterior() {
+        cursor.anterior()
+        mostrarResultado()
+    }
+
+    private func mostrarResultado() {
+        guard cursor.total > 0 else { return }
+        let selecao = resultados[cursor.indice]
+        pdfView?.setCurrentSelection(selecao, animate: true)
+        pdfView?.go(to: selecao)
+    }
+
+    // MARK: Interno
+
+    private func salvarLeitura() {
+        if let dados = try? JSONEncoder().encode(leitura) {
+            UserDefaults.standard.set(dados, forKey: Self.chaveLeitura)
+        }
+    }
+
+    private static func itens(do no: PDFOutline?, nivel: Int) -> [ItemSumario] {
+        guard let no else { return [] }
+        var lista: [ItemSumario] = []
+        for i in 0..<no.numberOfChildren {
+            guard let filho = no.child(at: i) else { continue }
+            lista.append(ItemSumario(titulo: filho.label ?? "Sem título", nivel: nivel, destino: filho.destination))
+            lista += itens(do: filho, nivel: nivel + 1)
+        }
+        return lista
+    }
+}

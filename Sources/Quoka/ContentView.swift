@@ -1,0 +1,174 @@
+import SwiftUI
+import PDFKit
+
+struct ContentView: View {
+    @EnvironmentObject var modelo: DocumentModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BarraSuperior()
+            Divider()
+            HStack(spacing: 0) {
+                if modelo.barraLateralVisivel {
+                    BarraLateral()
+                    Divider()
+                }
+                ZStack(alignment: .topTrailing) {
+                    ZStack(alignment: .bottom) {
+                        PDFKitView(modelo: modelo)
+                        if modelo.document == nil {
+                            VStack(spacing: 12) {
+                                Text("Arraste um PDF aqui ou pressione ⌘O")
+                                    .foregroundStyle(.secondary)
+                                Button("Abrir PDF…") { modelo.abrirPainel() }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color(nsColor: .textBackgroundColor))
+                        } else {
+                            BarraInferior()
+                                .padding(.bottom, 16)
+                        }
+                    }
+                    if modelo.buscaVisivel {
+                        BarraBusca()
+                            .padding(12)
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 800, minHeight: 600)
+        .onDrop(of: [.fileURL], isTargeted: nil) { provedores in
+            _ = provedores.first?.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    DispatchQueue.main.async { modelo.abrir(url) }
+                }
+            }
+            return true
+        }
+    }
+}
+
+private struct BarraSuperior: View {
+    @EnvironmentObject var modelo: DocumentModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { modelo.barraLateralVisivel.toggle() } label: {
+                Image(systemName: "sidebar.left")
+            }
+            .help(modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral")
+            .accessibilityLabel("Mostrar ou ocultar barra lateral")
+
+            Text(modelo.titulo)
+                .font(.headline)
+                .lineLimit(1)
+
+            Spacer()
+
+            Button { modelo.alternarBusca() } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .help("Buscar (⌘F)")
+            .accessibilityLabel("Buscar")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+private struct BarraInferior: View {
+    @EnvironmentObject var modelo: DocumentModel
+    @State private var textoPagina = ""
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { modelo.passo(-1) } label: { Image(systemName: "chevron.up") }
+                .disabled(modelo.indicePagina <= 0)
+                .help("Página anterior")
+            Button { modelo.passo(1) } label: { Image(systemName: "chevron.down") }
+                .disabled(modelo.indicePagina >= modelo.totalPaginas - 1)
+                .help("Próxima página")
+
+            HStack(spacing: 4) {
+                TextField("Página", text: $textoPagina)
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 48)
+                    .onSubmit {
+                        modelo.digitouPagina(textoPagina)
+                        textoPagina = "\(modelo.indicePagina + 1)"
+                    }
+                Text("de \(modelo.totalPaginas)")
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider().frame(height: 18)
+
+            Button { modelo.zoom(aumentar: false) } label: { Image(systemName: "minus") }
+                .help("Reduzir zoom (⌘−)")
+            Text("\(modelo.percentualZoom)%")
+                .monospacedDigit()
+                .frame(width: 48)
+            Button { modelo.zoom(aumentar: true) } label: { Image(systemName: "plus") }
+                .help("Ampliar zoom (⌘+)")
+
+            Divider().frame(height: 18)
+
+            Button { modelo.girarPagina() } label: { Image(systemName: "arrow.clockwise") }
+                .keyboardShortcut("r")
+                .help("Girar página (R)")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(radius: 4, y: 2)
+        .onAppear { textoPagina = "\(modelo.indicePagina + 1)" }
+        .onChange(of: modelo.indicePagina) { nova in
+            textoPagina = "\(nova + 1)"
+        }
+    }
+}
+
+private struct BarraBusca: View {
+    @EnvironmentObject var modelo: DocumentModel
+    @FocusState private var campoFocado: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Buscar no documento", text: $modelo.termoBusca)
+                .textFieldStyle(.plain)
+                .frame(width: 200)
+                .focused($campoFocado)
+                .onSubmit { modelo.proximoResultado() }
+                .onChange(of: modelo.termoBusca) { _ in modelo.buscar() }
+            Text(modelo.cursor.texto)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Button { modelo.resultadoAnterior() } label: { Image(systemName: "chevron.up") }
+                .help("Resultado anterior")
+            Button { modelo.proximoResultado() } label: { Image(systemName: "chevron.down") }
+                .help("Próximo resultado")
+            Button { modelo.fecharBusca() } label: { Image(systemName: "xmark") }
+                .help("Fechar busca (Esc)")
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: 420)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .shadow(radius: 4, y: 2)
+        .background(
+            Button("") { modelo.fecharBusca() }
+                .keyboardShortcut(.escape, modifiers: [])
+                .frame(width: 0, height: 0)
+                .opacity(0)
+        )
+        .onAppear { campoFocado = true }
+    }
+}
