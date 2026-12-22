@@ -1,6 +1,6 @@
 # ADR 0002: Provedores de assinatura (ChatGPT e Claude via Claude Code)
 
-Status: proposto · aguarda aprovação do Paulo; nenhum login real implementado
+Status: aceito com mudança (Paulo, 2026-12-22) · login com assinatura descartado; provedores por chave de API e locais
 
 Relacionado: QUOKA-UX-V07-003, seção 2B (P1 a P8)
 
@@ -45,3 +45,23 @@ Recomendação: manter A ativa e seguir para B só depois das verificações 1 a
 
 - Até a aprovação, o código de login não é executado. Os cartões e o seletor ficam ligados.
 - Ao aprovar, a flag muda para `true` e o fluxo entra em commit próprio com testes.
+
+## Decisão final (2026-12-22)
+
+Paulo aprovou usar assinatura e pediu provedores por SDK, como o LM Studio. A verificação dos termos mudou o caminho:
+
+- Anthropic, na documentação oficial do Agent SDK (https://code.claude.com/docs/en/agent-sdk/overview): "Unless previously approved, Anthropic does not allow third party developers to offer claude.ai login or rate limits for their products, including agents built on the Claude Agent SDK. Use the API key authentication methods [...] instead." O login com assinatura do Claude fica **fora**.
+- OpenAI: não achamos fluxo oficial de "Sign in with ChatGPT" para apps de terceiros (a página antiga redireciona para a doc do Codex CLI). Sem fonte oficial, o login com assinatura do ChatGPT fica **fora** até haver uma.
+
+Provedores do painel de IA:
+
+| Provedor | Onde roda | Autenticação |
+|---|---|---|
+| Apple Intelligence (macOS 26+) | no Mac | nenhuma |
+| Ollama | no Mac (localhost) | nenhuma |
+| LM Studio | no Mac, servidor compatível com OpenAI (`http://localhost:1234/v1`) | nenhuma |
+| OpenAI (API) | nuvem | chave de API no Keychain |
+| Anthropic (API) | nuvem | chave de API no Keychain |
+| Compatível com OpenAI (URL própria) | qualquer | chave opcional no Keychain |
+
+Regras: chamadas HTTP diretas com URLSession (sem SDK de terceiros, sem dependência nova); chave só no Keychain; consentimento por provedor na primeira vez que o texto sai do Mac; "Respondido por" em cada resposta. Os cartões de assinatura saem da interface. A flag `RecursosIA.loginAssinatura` é removida.
