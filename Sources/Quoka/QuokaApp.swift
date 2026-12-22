@@ -1,7 +1,9 @@
 import SwiftUI
+import QuokaCore
 
 @main
 struct QuokaApp: App {
+    @NSApplicationDelegateAdaptor(Encerramento.self) private var encerramento
     @StateObject private var modelo = DocumentModel()
 
     var body: some Scene {
@@ -15,9 +17,35 @@ struct QuokaApp: App {
                     .keyboardShortcut("o")
                 MenuRecentes(modelo: modelo)
             }
+            CommandGroup(replacing: .saveItem) {
+                Button("Salvar") { modelo.salvar() }
+                    .keyboardShortcut("s")
+                Button("Salvar como…") { modelo.salvarComo() }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+            }
+            CommandGroup(replacing: .undoRedo) {
+                Button("Desfazer") { modelo.desfazer() }
+                    .keyboardShortcut("z")
+                Button("Refazer") { modelo.refazer() }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+            }
             CommandGroup(after: .textEditing) {
                 Button("Buscar") { modelo.alternarBusca() }
                     .keyboardShortcut("f")
+            }
+            CommandMenu("Anotar") {
+                Button("Destacar") { modelo.marcarSelecao(.destaque, .amarelo) }
+                    .keyboardShortcut("h", modifiers: [.command, .option])
+                Menu("Destacar com cor") {
+                    ForEach(CorAnotacao.allCases, id: \.self) { cor in
+                        Button(cor.nome) { modelo.marcarSelecao(.destaque, cor) }
+                    }
+                }
+                Button("Sublinhar") { modelo.marcarSelecao(.sublinhado, .amarelo) }
+                    .keyboardShortcut("u", modifiers: [.command, .option])
+                Divider()
+                Button("Nova nota…") { modelo.pedirNota() }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
             }
             CommandMenu("Visualizar") {
                 Button("Ampliar") { modelo.zoom(aumentar: true) }

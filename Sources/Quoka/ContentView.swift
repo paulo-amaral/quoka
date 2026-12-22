@@ -37,6 +37,8 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 600)
+        .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
+        .onAppear { Encerramento.modelo = modelo }
         .alert("Arquivo indisponível", isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -64,7 +66,7 @@ private struct BarraSuperior: View {
             .help(modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral")
             .accessibilityLabel("Mostrar ou ocultar barra lateral")
 
-            Text(modelo.titulo)
+            Text(modelo.titulo + (modelo.anotacoes.naoSalvo ? " •" : ""))
                 .font(.headline)
                 .lineLimit(1)
 

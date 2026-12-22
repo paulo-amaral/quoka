@@ -8,6 +8,7 @@ final class DocumentModel: ObservableObject {
     enum AbaLateral: String, CaseIterable {
         case paginas = "Páginas"
         case sumario = "Sumário"
+        case notas = "Notas"
     }
 
     struct ItemSumario: Identifiable {
@@ -20,7 +21,7 @@ final class DocumentModel: ObservableObject {
     private static let chaveLeitura = "quoka.leitura"
 
     @Published private(set) var document: PDFDocument?
-    @Published private(set) var url: URL?
+    @Published var url: URL?
     @Published private(set) var indicePagina = 0
     @Published private(set) var percentualZoom = 100
     @Published private(set) var sumario: [ItemSumario] = []
@@ -28,6 +29,7 @@ final class DocumentModel: ObservableObject {
     @Published private(set) var cursor = CursorBusca(total: 0)
     @Published var barraLateralVisivel = true
     @Published var abaLateral: AbaLateral = .paginas
+    @Published var anotacoes = Anotacoes()
     @Published var buscaVisivel = false
     @Published var termoBusca = ""
 
@@ -39,6 +41,8 @@ final class DocumentModel: ObservableObject {
     private var paginaAlvo: Int?
     @Published var aviso: String?
     private var miniaturas: [Int: NSImage] = [:]
+    /// Ligação entre cada anotação do modelo e o objeto PDFAnnotation no PDF.
+    var mapa: [UUID: PDFAnnotation] = [:]
 
     init() {
         if let dados = UserDefaults.standard.data(forKey: Self.chaveLeitura),
@@ -64,6 +68,7 @@ final class DocumentModel: ObservableObject {
     }
 
     func abrir(_ arquivo: URL) {
+        guard podeDescartarAlteracoes() else { return }
         guard let doc = PDFDocument(url: arquivo) else {
             if leitura.caminhosRecentes.contains(arquivo.path) {
                 leitura.remover(arquivo.path)
@@ -77,6 +82,8 @@ final class DocumentModel: ObservableObject {
         document = doc
         url = arquivo
         miniaturas = [:]
+        mapa = [:]
+        carregarAnotacoesExistentes(doc)
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         fecharBusca()
         leitura.abriu(arquivo.path)
@@ -213,7 +220,13 @@ final class DocumentModel: ObservableObject {
 
     // MARK: Interno
 
-    private func salvarLeitura() {
+    /// Registra o arquivo como recente e guarda a lista.
+    func lembrarArquivo(_ arquivo: URL) {
+        leitura.abriu(arquivo.path)
+        salvarLeitura()
+    }
+
+    func salvarLeitura() {
         if let dados = try? JSONEncoder().encode(leitura) {
             UserDefaults.standard.set(dados, forKey: Self.chaveLeitura)
         }

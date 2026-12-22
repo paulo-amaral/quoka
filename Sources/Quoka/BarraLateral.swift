@@ -20,6 +20,7 @@ struct BarraLateral: View {
             switch modelo.abaLateral {
             case .paginas: listaPaginas
             case .sumario: listaSumario
+            case .notas: listaNotas
             }
         }
         .frame(width: 220)
@@ -42,6 +43,46 @@ struct BarraLateral: View {
             }
             .onChange(of: modelo.indicePagina) { nova in
                 leitor.scrollTo(nova, anchor: .center)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var listaNotas: some View {
+        if modelo.anotacoes.todas.isEmpty {
+            Text("Nenhuma anotação ainda. Selecione um texto e use o menu Anotar.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(modelo.anotacoes.ordenadas) { anotacao in
+                        HStack(alignment: .top, spacing: 6) {
+                            Button { modelo.ir(paraAnotacao: anotacao) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Página \(anotacao.pagina + 1) · \(anotacao.tipo.rotulo)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(anotacao.texto.isEmpty ? anotacao.tipo.rotulo : anotacao.texto)
+                                        .lineLimit(3)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Button { modelo.removerAnotacao(anotacao.id) } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Apagar anotação")
+                            .accessibilityLabel("Apagar anotação")
+                        }
+                        .padding(.horizontal, 8)
+                    }
+                }
+                .padding(.vertical, 8)
             }
         }
     }
