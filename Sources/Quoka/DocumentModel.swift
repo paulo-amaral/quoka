@@ -43,6 +43,8 @@ final class DocumentModel: ObservableObject {
     @Published var colocando: ColocacaoAssinatura?
     /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.
     @Published var alteracaoPdf = false
+    @Published var painelIAVisivel = false
+    let ia = ControladorIA()
     let armazem = ArmazemAssinaturas()
     /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
     var operacoes = Historico<TipoOperacao>(limite: 20)

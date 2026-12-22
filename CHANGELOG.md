@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (em desenvolvimento)
+
+- Perguntar ao PDF (⌘J): painel lateral. A resposta cita a página, como "(p. 12)", e clicar na citação leva até ela. Responde só com base no texto do documento; se não encontrar, diz isso.
+- Resumir documento, ou só as páginas selecionadas no modo Organizar (⌥⌘O). O resumo sai em tópicos com a página citada. Documentos grandes são resumidos em partes.
+- Provedores de IA, em ordem automática: Apple Intelligence no aparelho (macOS 26 ou mais novo, com a função ligada), Ollama rodando neste Mac e, por último, chave de API própria (endereço compatível com OpenAI).
+- Preferências de IA (⌘,): escolher o provedor, o modelo do Ollama, o endereço, o modelo e a chave da API, com o botão "Testar conexão". O teste envia só uma frase de teste.
+- Privacidade: Apple Intelligence e Ollama não enviam nada para fora do Mac. Antes de enviar texto do PDF pela chave de API, o app pede permissão ("Permitir" ou "Cancelar"). A permissão vale para o endereço escolhido e é lembrada. A chave fica no Keychain do macOS, nunca em arquivos ou preferências comuns.
+- Sem nenhum provedor pronto, o painel explica como ativar um. O resto do app funciona como antes.
+- Limites conhecidos: PDF só de imagem (sem OCR) não tem texto para responder. O Ollama foi testado só com um servidor falso neste Mac, não com o Ollama real. O Apple Intelligence não foi testado em execução. O texto de todas as páginas é lido a cada pedido. O resumo aparece de uma vez, sem ir chegando em partes.
+
 ## 0.4.0 (em desenvolvimento)
 
 - Assinatura: desenhar com mouse ou trackpad, ou importar PNG/JPG (PNG mantém o fundo transparente). Até 3 assinaturas salvas em Application Support, nunca na nuvem.

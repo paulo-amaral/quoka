@@ -41,6 +41,10 @@ struct ContentView: View {
                             .padding(12)
                     }
                 }
+                if modelo.painelIAVisivel {
+                    Divider()
+                    PainelIAView(ia: modelo.ia)
+                }
             }
         }
         .frame(minWidth: 800, minHeight: 600)

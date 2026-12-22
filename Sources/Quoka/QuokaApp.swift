@@ -105,6 +105,22 @@ struct QuokaApp: App {
                     .keyboardShortcut("-")
                 Button("Girar página") { modelo.girarPagina() }
             }
+            CommandMenu("IA") {
+                Button("Perguntar ao PDF") { modelo.painelIAVisivel.toggle() }
+                    .keyboardShortcut("j")
+                Divider()
+                Button("Resumir documento") { modelo.resumirIA(paginasSelecionadas: false) }
+                    .disabled(modelo.document == nil)
+                Button("Resumir páginas selecionadas") { modelo.resumirIA(paginasSelecionadas: true) }
+                    .disabled(modelo.document == nil)
+                Divider()
+                Button("Parar") { modelo.ia.parar() }
+                    .keyboardShortcut(".", modifiers: .command)
+                    .disabled(!modelo.ia.ocupado)
+            }
+        }
+        Settings {
+            PreferenciasIAView()
         }
     }
 }
