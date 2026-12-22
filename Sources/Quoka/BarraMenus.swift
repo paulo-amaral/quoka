@@ -90,7 +90,7 @@ struct PreferenciasGeraisView: View {
         Form {
             Section("Janela") {
                 Toggle("Mostrar na barra de menus", isOn: $mostrarBarra)
-                Text("Com o ícone ligado, fechar a última janela não encerra o Quoka.")
+                Text("Vale ao abrir o Quoka de novo. Com o ícone ligado, fechar a última janela não encerra o app.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

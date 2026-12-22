@@ -5,7 +5,7 @@
 - Reconhecer texto (OCR), no menu Documento: lê as páginas sem texto com o Vision, em português e inglês, com a opção de precisão alta. Mostra a barra de progresso e o botão "Cancelar". Páginas que já têm texto são puladas.
 - A IA (perguntar ao PDF e resumir) usa o texto do OCR nas páginas que não tinham texto.
 - Traduzir (menu Documento, macOS 15 ou mais novo): painel lateral com a seleção ou a página atual, e idioma de destino escolhido na lista. A tradução usa o tradutor do sistema, offline. O sistema pede permissão para baixar cada idioma. Em macOS mais antigo, o item aparece desligado com o motivo no rótulo.
-- Ícone na barra de menus: abrir PDF, recentes (até 8), OCR de um PDF, resumir com IA, mostrar o Quoka e sair. Ligado por padrão; desligue em Ajustes (⌘,) > Geral. Com o ícone ligado, fechar a última janela não encerra o app.
+- Ícone na barra de menus: abrir PDF, recentes (até 8), OCR de um PDF, resumir com IA, mostrar o Quoka e sair. Ligado por padrão; desligue em Ajustes (⌘,) > Geral (vale ao abrir o Quoka de novo). Com o ícone ligado, fechar a última janela não encerra o app.
 - Finder: o Quoka aparece em "Abrir com" para PDFs, e há dois Serviços no menu de contexto: "Abrir no Quoka" e "OCR com o Quoka". Ainda não há extensão própria do Finder. O pacote é montado à mão (ver docs/empacotamento.md).
 - Lógica pura do OCR (ordem de leitura, caixas, páginas sem texto, corte de texto para tradução) no Core, com testes.
 - Limites conhecidos:

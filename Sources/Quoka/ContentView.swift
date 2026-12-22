@@ -46,6 +46,8 @@ struct ContentView: View {
                         HStack(spacing: 10) {
                             ProgressView(value: progresso)
                                 .frame(width: 200)
+                                .accessibilityLabel("Reconhecendo texto")
+                                .accessibilityValue("\(Int(progresso * 100)) por cento")
                             Text("Reconhecendo texto… \(Int(progresso * 100))%")
                                 .monospacedDigit()
                             Button("Cancelar") { modelo.cancelarOCR() }
@@ -75,7 +77,7 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
         .onAppear { Encerramento.modelo = modelo }
-        .alert("Arquivo indisponível", isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
+        .alert(modelo.avisoTitulo, isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(modelo.aviso ?? "")

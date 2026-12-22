@@ -58,7 +58,11 @@ final class DocumentModel: ObservableObject {
     private var resultados: [PDFSelection] = []
     /// Página a restaurar ao abrir; enquanto não chega nela, ignora os avisos de troca de página do PDFKit.
     private var paginaAlvo: Int?
-    @Published var aviso: String?
+    /// Cada aviso volta ao título padrão; quem tem título próprio (OCR) define depois de setar `aviso`.
+    @Published var aviso: String? {
+        didSet { if aviso != oldValue { avisoTitulo = "Arquivo indisponível" } }
+    }
+    @Published var avisoTitulo = "Arquivo indisponível"
     var miniaturas: [Int: NSImage] = [:]
     /// Ligação entre cada anotação do modelo e o objeto PDFAnnotation no PDF.
     var mapa: [UUID: PDFAnnotation] = [:]

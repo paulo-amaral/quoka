@@ -9,7 +9,7 @@ extension DocumentModel {
         guard let alvo = document, ocrTarefa == nil else { return }
         let pendentes = OCR.paginasSemTexto((0..<alvo.pageCount).map { alvo.page(at: $0)?.string ?? "" })
         guard !pendentes.isEmpty else {
-            aviso = "Todas as páginas já têm texto. Nada para reconhecer."
+            avisoOCR("Todas as páginas já têm texto. Nada para reconhecer.")
             return
         }
 
@@ -50,15 +50,21 @@ extension DocumentModel {
             }
 
             if !gravou && !comTexto.isEmpty {
-                aviso = "Não consegui gravar o texto reconhecido no PDF. O documento não foi alterado."
+                avisoOCR("Não consegui gravar o texto reconhecido no PDF. O documento não foi alterado.")
             } else if cancelado {
-                aviso = "O reconhecimento foi cancelado. As páginas já lidas ganharam texto."
+                avisoOCR("O reconhecimento foi cancelado. As páginas já lidas ganharam texto.")
             } else if comTexto.isEmpty {
-                aviso = "Não encontrei texto nas páginas sem texto."
+                avisoOCR("Não encontrei texto nas páginas sem texto.")
             } else if falhas > 0 {
-                aviso = "Não consegui ler \(falhas) página(s)."
+                avisoOCR("Não consegui ler \(falhas) página(s).")
             }
         }
+    }
+
+    /// Aviso do OCR: título próprio, para não aparecer como "Arquivo indisponível".
+    private func avisoOCR(_ texto: String) {
+        aviso = texto
+        avisoTitulo = "Reconhecimento de texto"
     }
 
     func cancelarOCR() {

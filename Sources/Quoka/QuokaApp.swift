@@ -6,7 +6,6 @@ import QuokaCore
 struct QuokaApp: App {
     @NSApplicationDelegateAdaptor(Encerramento.self) private var encerramento
     @StateObject private var modelo = DocumentModel()
-    @AppStorage(BarraMenusQuoka.chavePreferencia) private var mostrarBarra = true
 
     var body: some Scene {
         WindowGroup("Quoka", id: BarraMenusQuoka.janelaPrincipal) {
@@ -130,7 +129,7 @@ struct QuokaApp: App {
                     .disabled(!modelo.ia.ocupado)
             }
         }
-        MenuBarExtra("Quoka", systemImage: "doc.text.magnifyingglass", isInserted: $mostrarBarra) {
+        MenuBarExtra("Quoka", systemImage: "doc.text.magnifyingglass", isInserted: .constant(BarraMenusQuoka.ativa)) {
             MenuBarQuoka(modelo: modelo)
         }
         Settings {

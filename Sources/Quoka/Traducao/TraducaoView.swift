@@ -26,6 +26,8 @@ struct TraducaoView: View {
     @State private var configuracao: TranslationSession.Configuration?
     @State private var cortado = false
     @State private var aviso: String?
+    /// Verdadeiro entre pedir a tradução e a resposta do sistema (inclui o download do idioma, se houver).
+    @State private var traduzindo = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -55,9 +57,16 @@ struct TraducaoView: View {
                 .frame(minHeight: 90)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(.quaternary))
 
-            Button("Traduzir") { traduzir() }
-                .keyboardShortcut(.return, modifiers: [.command])
-                .disabled(Traducao.preparar(texto) == nil)
+            HStack(spacing: 8) {
+                Button("Traduzir") { traduzir() }
+                    .keyboardShortcut(.return, modifiers: [.command])
+                    .disabled(Traducao.preparar(texto) == nil || traduzindo)
+                if traduzindo {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Traduzindo")
+                }
+            }
 
             if cortado {
                 Text("O texto passou de \(Traducao.limite) caracteres. Só a parte inicial foi traduzida.")
@@ -66,7 +75,8 @@ struct TraducaoView: View {
             }
 
             if let aviso {
-                Text(aviso).font(.caption).foregroundStyle(.red)
+                Label(aviso, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.red)
             }
 
             if !resultado.isEmpty {
@@ -90,10 +100,12 @@ struct TraducaoView: View {
                 await MainActor.run {
                     resultado = resposta.targetText
                     aviso = nil
+                    traduzindo = false
                 }
             } catch {
                 await MainActor.run {
                     aviso = "Não consegui traduzir. Se o sistema pedir, autorize o download do idioma e tente de novo."
+                    traduzindo = false
                 }
             }
         }
@@ -103,6 +115,7 @@ struct TraducaoView: View {
         guard let preparado = Traducao.preparar(texto) else { return }
         cortado = preparado.cortado
         aviso = nil
+        traduzindo = true
         pendente = preparado.texto
         let alvo = Locale.Language(identifier: destino.codigo)
         if configuracao == nil {
