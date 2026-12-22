@@ -44,6 +44,10 @@ final class DocumentModel: ObservableObject {
     @Published var assinando = false
     @Published var marcando = false
     @Published var propriedades = false
+    @Published var exportandoImagens = false
+    @Published var criandoPDFDeImagens = false
+    @Published var comprimindo = false
+    @Published var ajustandoCores = false
     /// Assinatura em posicionamento sobre a página, antes de ser aplicada.
     @Published var colocando: ColocacaoAssinatura?
     /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.

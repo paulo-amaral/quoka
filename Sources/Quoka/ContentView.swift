@@ -83,6 +83,10 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
         .sheet(isPresented: $modelo.marcando) { MarcarView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.propriedades) { PropriedadesView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.exportandoImagens) { ExportarImagensView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.criandoPDFDeImagens) { ImagensParaPDFView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.comprimindo) { ComprimirPDFView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.ajustandoCores) { AjustarCoresView().environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
         .onAppear {
             Encerramento.registrar(modelo)

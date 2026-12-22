@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (em desenvolvimento)
+
+- Menu Documento, imagens e otimização (tudo local, sem rede):
+  - **Exportar como imagens…**: salva páginas selecionadas (ex.: `1-3, 5`) em PNG ou JPEG, com 72, 150 ou 300 dpi, numa pasta escolhida.
+  - **Criar PDF a partir de imagens…**: reúne várias imagens na ordem escolhida em um PDF, no tamanho original da imagem ou ajustado para A4/Carta.
+  - **Extrair imagens…**: extrai as imagens embutidas para uma pasta escolhida.
+  - **Comprimir PDF…**: níveis Baixo, Médio e Alto com prévia do tamanho antes e depois, salvando como novo arquivo ou substituindo o atual após confirmação.
+  - **Ajustar cores…**: tons de cinza e inverter cores por intervalo de páginas, com suporte a Desfazer (⌘Z).
+- Lógica pura (intervalos, cálculo de pixels por dpi, enquadramento A4/Carta, níveis de compressão e formatação de tamanho) no `QuokaCore`, com testes.
+- Limites conhecidos:
+  - A extração de imagens renderiza a área de cada imagem XObject na página (mantém rotação e espaços de cor, mas inclui elementos sobrepostos na mesma área e não extrai imagens inline `BI/ID/EI`).
+  - A compressão recomprime as páginas como JPEG; o texto deixa de ser selecionável no arquivo comprimido.
+
 ## 0.7.0 (em desenvolvimento)
 
 - Menu Marcar, item "Números, marca d'água e carimbo…" (⇧⌘M). Uma folha com prévia da página atual, e tudo é aplicado de uma vez (⌘Z desfaz):

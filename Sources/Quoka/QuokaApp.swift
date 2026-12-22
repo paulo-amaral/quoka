@@ -47,6 +47,17 @@ struct QuokaApp: App {
                     modelo.traducaoVisivel.toggle()
                 }
                 .disabled(modelo.document == nil || !CapacidadesApp.atuais.offlineTranslation)
+                Divider()
+                Button("Exportar como imagens…") { modelo.exportandoImagens = true }
+                    .disabled(modelo.document == nil)
+                Button("Criar PDF a partir de imagens…") { modelo.criandoPDFDeImagens = true }
+                Button("Extrair imagens…") { modelo.extrairImagensComPainel() }
+                    .disabled(modelo.document == nil)
+                Divider()
+                Button("Comprimir PDF…") { modelo.comprimindo = true }
+                    .disabled(modelo.document == nil)
+                Button("Ajustar cores…") { modelo.ajustandoCores = true }
+                    .disabled(modelo.document == nil)
             }
             CommandMenu("Assinar") {
                 Button("Assinar…") { modelo.assinando = true }
