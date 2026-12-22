@@ -51,6 +51,8 @@ final class DocumentModel: ObservableObject {
     @Published var painelIAVisivel = false
     @Published var trechoPendenteIA: TrechoSelecionadoIA?
     @Published var traducaoVisivel = false
+    @Published var desenho = EstadoDesenho()
+    @Published private(set) var historicoDesenho: [AcaoDesenho] = []
     let ia = ControladorIA()
     let armazem = ArmazemAssinaturas()
     /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
@@ -143,6 +145,8 @@ final class DocumentModel: ObservableObject {
         alteracaoPaginas = false
         selecao = SelecaoPaginas()
         organizando = false
+        desenho.ativo = false
+        historicoDesenho = []
         carregarAnotacoesExistentes(doc)
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         fecharBusca()
@@ -177,6 +181,35 @@ final class DocumentModel: ObservableObject {
     func limparRecentes() {
         leitura.limpar()
         salvarLeitura()
+    }
+
+    // MARK: Modo Desenhar (grupo 5)
+
+    var podeDesfazerDesenho: Bool { !historicoDesenho.isEmpty }
+
+    func entrarDesenhar() {
+        guard document != nil, !organizando else { return }
+        desenho.ativo = true
+    }
+
+    func sairDesenhar() {
+        desenho.ativo = false
+    }
+
+    func registrarAcaoDesenho(_ acao: AcaoDesenho) {
+        historicoDesenho.append(acao)
+        alteracaoPdf = true
+    }
+
+    func desfazerDesenho() {
+        guard let ultima = historicoDesenho.popLast() else { return }
+        switch ultima {
+        case .adicionado(let pagina, let anotacao):
+            pagina.removeAnnotation(anotacao)
+        case .removido(let pagina, let anotacao):
+            pagina.addAnnotation(anotacao)
+        }
+        alteracaoPdf = true
     }
 
     // MARK: Marcadores e exportação de notas (C1–C3)

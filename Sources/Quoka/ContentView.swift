@@ -17,7 +17,10 @@ struct ContentView: View {
                     ZStack(alignment: .bottom) {
                         PDFKitView(modelo: modelo)
                             .opacity(modelo.organizando ? 0 : 1)
-                            .allowsHitTesting(!modelo.organizando)
+                            .allowsHitTesting(!modelo.organizando && !modelo.desenho.ativo)
+                        if modelo.desenho.ativo && modelo.document != nil && !modelo.organizando {
+                            OverlayDesenho(modelo: modelo)
+                        }
                         if let colocacao = modelo.colocando, modelo.document != nil, !modelo.organizando {
                             ColocarAssinaturaView(colocacao: colocacao)
                         }
@@ -42,7 +45,10 @@ struct ContentView: View {
                     }
                 }
                 .overlay(alignment: .top) {
-                    if let progresso = modelo.ocrProgresso {
+                    if modelo.desenho.ativo && modelo.document != nil && !modelo.organizando {
+                        BarraDesenho()
+                            .padding(.top, 12)
+                    } else if let progresso = modelo.ocrProgresso {
                         HStack(spacing: 10) {
                             ProgressView(value: progresso)
                                 .frame(width: 200)
@@ -78,7 +84,10 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.marcando) { MarcarView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.propriedades) { PropriedadesView().environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
-        .onAppear { Encerramento.registrar(modelo) }
+        .onAppear {
+            Encerramento.registrar(modelo)
+            AtalhosDesenho.instalar(modelo: modelo)
+        }
         .alert(modelo.avisoTitulo, isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -111,6 +120,15 @@ private struct BarraSuperior: View {
                 .lineLimit(1)
 
             Spacer()
+
+            Button {
+                if modelo.desenho.ativo { modelo.sairDesenhar() } else { modelo.entrarDesenhar() }
+            } label: {
+                Image(systemName: modelo.desenho.ativo ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
+            }
+            .disabled(modelo.document == nil || modelo.organizando)
+            .help(modelo.desenho.ativo ? "Sair de Desenhar (V / Esc)" : "Desenhar (D)")
+            .accessibilityLabel("Desenhar")
 
             Button { modelo.alternarBusca() } label: {
                 Image(systemName: "magnifyingglass")
@@ -217,5 +235,34 @@ private struct BarraBusca: View {
                 .opacity(0)
         )
         .onAppear { campoFocado = true }
+    }
+}
+
+/// Atalhos D (entrar em Desenhar) e V (sair/selecionar), ignorados enquanto um campo de texto tem foco.
+@MainActor
+private enum AtalhosDesenho {
+    private static var monitor: Any?
+
+    static func instalar(modelo: DocumentModel) {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak modelo] evento in
+            guard let modelo,
+                  evento.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  let chars = evento.charactersIgnoringModifiers?.lowercased() else {
+                return evento
+            }
+            if NSApp.keyWindow?.firstResponder is NSTextView || NSApp.keyWindow?.firstResponder is NSTextField {
+                return evento
+            }
+            if chars == "d" && modelo.document != nil && !modelo.organizando {
+                modelo.entrarDesenhar()
+                return nil
+            }
+            if chars == "v" && modelo.desenho.ativo {
+                modelo.sairDesenhar()
+                return nil
+            }
+            return evento
+        }
     }
 }
