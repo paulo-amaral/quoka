@@ -19,6 +19,7 @@ final class DocumentModel: ObservableObject {
     }
 
     private static let chaveLeitura = "quoka.leitura"
+    private static let chaveMarcadores = "quoka.marcadores"
 
     @Published var document: PDFDocument?
     @Published var url: URL?
@@ -26,6 +27,8 @@ final class DocumentModel: ObservableObject {
     @Published private(set) var percentualZoom = 100
     @Published var sumario: [ItemSumario] = []
     @Published private(set) var leitura: Leitura
+    @Published private(set) var marcadores: MarcadoresPagina
+    @Published var apenasMarcadas = false
     @Published private(set) var cursor = CursorBusca(total: 0)
     @Published var barraLateralVisivel = true
     @Published var abaLateral: AbaLateral = .paginas
@@ -81,6 +84,12 @@ final class DocumentModel: ObservableObject {
             leitura = salvo
         } else {
             leitura = Leitura()
+        }
+        if let dados = UserDefaults.standard.data(forKey: Self.chaveMarcadores),
+           let salvos = try? JSONDecoder().decode(MarcadoresPagina.self, from: dados) {
+            marcadores = salvos
+        } else {
+            marcadores = MarcadoresPagina()
         }
     }
 
@@ -168,6 +177,54 @@ final class DocumentModel: ObservableObject {
     func limparRecentes() {
         leitura.limpar()
         salvarLeitura()
+    }
+
+    // MARK: Marcadores e exportação de notas (C1–C3)
+
+    func estaMarcada(_ indice: Int) -> Bool {
+        guard let caminho = url?.path else { return false }
+        return marcadores.estaMarcada(caminho: caminho, pagina: indice)
+    }
+
+    func alternarMarcador(_ indice: Int) {
+        guard let caminho = url?.path else { return }
+        marcadores.alternar(caminho: caminho, pagina: indice)
+        if let dados = try? JSONEncoder().encode(marcadores) {
+            UserDefaults.standard.set(dados, forKey: Self.chaveMarcadores)
+        }
+    }
+
+    var paginasMarcadasAtuais: [Int] {
+        guard let caminho = url?.path else { return [] }
+        return marcadores.paginasMarcadas(caminho: caminho).filter { $0 < totalPaginas }
+    }
+
+    func perguntarSobreAnotacao(_ anotacao: Anotacao) {
+        let texto = anotacao.texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !texto.isEmpty else { return }
+        trechoPendenteIA = TrechoSelecionadoIA(pagina: anotacao.pagina + 1, texto: texto)
+        painelIAVisivel = true
+    }
+
+    func notasEmMarkdown() -> String {
+        ExportacaoNotas.markdown(anotacoes: anotacoes.ordenadas, marcadas: paginasMarcadasAtuais)
+    }
+
+    func copiarNotasMarkdown() {
+        let md = notasEmMarkdown()
+        guard !md.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(md, forType: .string)
+    }
+
+    func salvarNotasMarkdown() {
+        let md = notasEmMarkdown()
+        guard !md.isEmpty else { return }
+        let painel = NSSavePanel()
+        painel.nameFieldStringValue = "\(titulo) - notas.md"
+        painel.allowedContentTypes = [.plainText]
+        guard painel.runModal() == .OK, let destino = painel.url else { return }
+        try? md.write(to: destino, atomically: true, encoding: .utf8)
     }
 
     // MARK: Páginas
