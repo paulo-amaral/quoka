@@ -44,14 +44,30 @@ enum CamadaTexto {
 
     /// Desenha uma linha em modo invisível, com a largura ajustada à caixa reconhecida.
     private static func desenhar(_ linha: LinhaOCR, na midia: CGRect, no ctx: CGContext, rotacao: Int) {
-        let retangulo = caixaNaMidia(linha, midia: midia, rotacao: rotacao)
+        let r = caixaNaMidia(linha, midia: midia, rotacao: rotacao)
+        let giro = normalizada(rotacao)
+        // Na página girada, a linha corre ao longo da altura da caixa na mídia.
+        let comprimento = (giro == 90 || giro == 270) ? r.height : r.width
         let medida = largura(de: linha.texto, tamanho: fonteBase)
-        let tamanho = OCR.tamanhoFonte(larguraAlvo: retangulo.width, larguraMedida: medida, tamanhoBase: Double(fonteBase))
+        let tamanho = OCR.tamanhoFonte(larguraAlvo: comprimento, larguraMedida: medida, tamanhoBase: Double(fonteBase))
         let fonte = CTFontCreateWithName("Helvetica" as CFString, CGFloat(tamanho), nil)
         let atributos = [NSAttributedString.Key(kCTFontAttributeName as String): fonte]
         let texto = CTLineCreateWithAttributedString(NSAttributedString(string: linha.texto, attributes: atributos))
-        ctx.textPosition = CGPoint(x: retangulo.minX, y: retangulo.minY)
+        // Origem da linha de base e direção do texto, para que ele fique alinhado ao que aparece na tela.
+        let (origem, angulo): (CGPoint, CGFloat) = {
+            switch giro {
+            case 90: return (CGPoint(x: r.maxX, y: r.minY), .pi / 2)
+            case 180: return (CGPoint(x: r.maxX, y: r.maxY), .pi)
+            case 270: return (CGPoint(x: r.minX, y: r.maxY), -.pi / 2)
+            default: return (CGPoint(x: r.minX, y: r.minY), 0)
+            }
+        }()
+        ctx.saveGState()
+        ctx.translateBy(x: origem.x, y: origem.y)
+        ctx.rotate(by: angulo)
+        ctx.textPosition = .zero
         CTLineDraw(texto, ctx)
+        ctx.restoreGState()
     }
 
     private static func largura(de texto: String, tamanho: CGFloat) -> Double {
