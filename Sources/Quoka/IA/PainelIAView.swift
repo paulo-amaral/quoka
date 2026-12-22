@@ -9,6 +9,7 @@ struct PainelIAView: View {
     @State private var confirmandoNova = false
     @State private var copiado = false
     @State private var modoEscolhido: ModoIA = PreferenciasIA.modo
+    @State private var boasVindasDispensada = PreferenciasIA.boasVindasChatGPTDispensada
     @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
 
     private static let esquemaPagina = "quoka-pagina"
@@ -35,6 +36,19 @@ struct PainelIAView: View {
                     .foregroundStyle(.secondary)
             }
             Divider()
+            if let progresso = ia.progressoPreparacao {
+                linhaProgresso(progresso)
+            }
+            if let chip = modelo.trechoPendenteIA {
+                chipTrecho(chip)
+            }
+            if EstadoPainelIA.mostrarBoasVindasChatGPT(
+                flagAtiva: RecursosIA.loginAssinatura,
+                conectado: false,
+                jaDispensada: boasVindasDispensada
+            ) {
+                cartaoBoasVindasChatGPT(email: "")
+            }
             campo
             rodape
         }
@@ -172,14 +186,13 @@ struct PainelIAView: View {
         let eUsuario = mensagem.papel == .usuario
         VStack(alignment: eUsuario ? .trailing : .leading, spacing: 4) {
             if let erro = mensagem.erro {
+                let acao = mensagem.acaoErro ?? .preferencias
                 Label(erro, systemImage: "exclamationmark.triangle")
                     .font(.callout)
                     .foregroundStyle(.primary)
-                Button("Abrir Preferências de IA…") {
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-                }
-                .buttonStyle(.link)
-                .font(.caption)
+                Button(acao.titulo) { executarAcaoErro(acao) }
+                    .buttonStyle(.link)
+                    .font(.caption)
             } else if !mensagem.texto.isEmpty {
                 Text(eUsuario ? AttributedString(mensagem.texto) : Self.comLinks(mensagem.texto, total: modelo.totalPaginas))
                     .textSelection(.enabled)
@@ -188,6 +201,12 @@ struct PainelIAView: View {
                         eUsuario ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor),
                         in: RoundedRectangle(cornerRadius: 10)
                     )
+                if !eUsuario {
+                    let citadas = Citacoes.paginas(mensagem.texto).filter { $0 >= 1 && $0 <= modelo.totalPaginas }
+                    if !citadas.isEmpty {
+                        botoesCitacoes(citadas)
+                    }
+                }
             }
             if !eUsuario && !mensagem.pendente && mensagem.id == ia.conversa.mensagens.last(where: { $0.papel == .assistente })?.id && mensagem.erro == nil && !mensagem.texto.isEmpty {
                 Button { copiar(mensagem.texto) } label: {
@@ -244,12 +263,98 @@ struct PainelIAView: View {
         }
     }
 
+    private func botoesCitacoes(_ paginas: [Int]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(paginas, id: \.self) { numero in
+                    Button("p. \(numero)") { irParaPagina(numero) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .frame(minWidth: 24, minHeight: 24)
+                        .accessibilityLabel("Ir para a página \(numero)")
+                }
+            }
+        }
+    }
+
+    private func chipTrecho(_ chip: TrechoSelecionadoIA) -> some View {
+        HStack(spacing: 6) {
+            Text(chip.textoChip)
+                .font(.caption)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            Button {
+                modelo.trechoPendenteIA = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2)
+                    .frame(minWidth: 24, minHeight: 24)
+            }
+            .buttonStyle(.borderless)
+            .help("Perguntar sobre o documento inteiro")
+            .accessibilityLabel("Remover trecho selecionado")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func linhaProgresso(_ progresso: ControladorIA.ProgressoPreparacao) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(EstadoPainelIA.textoProgresso(atual: progresso.atual, total: progresso.total))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ProgressView(value: Double(progresso.atual), total: Double(max(1, progresso.total)))
+                .progressViewStyle(.linear)
+        }
+    }
+
+    private func cartaoBoasVindasChatGPT(email: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(EstadoPainelIA.boasVindasChatGPT(email: email))
+                .font(.caption)
+            HStack(spacing: 12) {
+                Button("Gerir uso") {}
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .disabled(!RecursosIA.loginAssinatura)
+                Button("Entendi") {
+                    boasVindasDispensada = true
+                    PreferenciasIA.boasVindasChatGPTDispensada = true
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func executarAcaoErro(_ acao: AcaoErroIA) {
+        switch acao {
+        case .preferencias, .gerirUso, .continuarChatGPT:
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+    }
+
     private var rodape: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let tipo = ia.usado {
                 Text("Respondido por: \(tipo.nome)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let modeloAtivo = ia.modeloUsado {
+                    Text("Modelo: \(modeloAtivo)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let linhaAssinatura = EstadoPainelIA.textoAssinatura(provedor: tipo) {
+                    Text(linhaAssinatura)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if tipo.saiDoMac {
                     Label("O texto deste pedido saiu do Mac.", systemImage: "arrow.up.forward.app")
                         .font(.caption)
@@ -287,13 +392,21 @@ struct PainelIAView: View {
         }
     }
 
+    private func irParaPagina(_ numero: Int) {
+        guard numero >= 1, numero <= modelo.totalPaginas else { return }
+        modelo.ir(paraPagina: numero - 1)
+        if let pdfView = modelo.pdfView {
+            pdfView.window?.makeFirstResponder(pdfView)
+        }
+    }
+
     private func abrirPagina(_ url: URL) -> OpenURLAction.Result {
         guard url.scheme == Self.esquemaPagina,
               let numero = Int(url.absoluteString.replacingOccurrences(of: "\(Self.esquemaPagina):", with: "")),
               numero >= 1, numero <= modelo.totalPaginas else {
             return .systemAction
         }
-        modelo.ir(paraPagina: numero - 1)
+        irParaPagina(numero)
         return .handled
     }
 

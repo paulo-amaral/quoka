@@ -46,6 +46,7 @@ final class DocumentModel: ObservableObject {
     /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.
     @Published var alteracaoPdf = false
     @Published var painelIAVisivel = false
+    @Published var trechoPendenteIA: TrechoSelecionadoIA?
     @Published var traducaoVisivel = false
     let ia = ControladorIA()
     let armazem = ArmazemAssinaturas()

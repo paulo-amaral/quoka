@@ -8,7 +8,7 @@ struct PDFKitView: NSViewRepresentable {
     func makeCoordinator() -> Coordenador { Coordenador(modelo: modelo) }
 
     func makeNSView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = PDFViewComMenu(modelo: modelo)
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displaysPageBreaks = true
@@ -34,5 +34,44 @@ struct PDFKitView: NSViewRepresentable {
 
         @objc func paginaMudou() { modelo.paginaMudou() }
         @objc func escalaMudou() { modelo.escalaMudou() }
+    }
+}
+
+/// PDFView com item "Perguntar à IA" no menu de contexto da seleção (A5).
+@MainActor
+private final class PDFViewComMenu: PDFView {
+    private weak var modelo: DocumentModel?
+
+    init(modelo: DocumentModel) {
+        self.modelo = modelo
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu()
+        guard let selecao = currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !selecao.isEmpty else {
+            return menu
+        }
+        if !menu.items.isEmpty {
+            menu.insertItem(.separator(), at: 0)
+        }
+        let item = NSMenuItem(
+            title: "Perguntar à IA",
+            action: #selector(perguntarIA),
+            keyEquivalent: ""
+        )
+        item.target = self
+        menu.insertItem(item, at: 0)
+        return menu
+    }
+
+    @objc private func perguntarIA() {
+        modelo?.prepararPerguntaSobreSelecao()
     }
 }

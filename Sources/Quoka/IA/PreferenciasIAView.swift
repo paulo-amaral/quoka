@@ -64,6 +64,18 @@ struct PreferenciasIAView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if RecursosIA.loginAssinatura {
+                Section("ChatGPT") {
+                    Button("Terminar sessão do ChatGPT", role: .destructive) {
+                        Chaveiro.apagar()
+                        resultadoTeste = "Sessão do ChatGPT encerrada."
+                    }
+                    Text("Apaga os tokens do Keychain do macOS.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section("Teste") {
                 Button("Testar conexão") { testar() }
                     .disabled(testando)

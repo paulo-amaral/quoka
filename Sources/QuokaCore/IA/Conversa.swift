@@ -9,14 +9,17 @@ public struct MensagemIA: Equatable, Sendable, Identifiable {
     public var texto: String
     /// Motivo de falha, mostrado dentro da bolha com uma ação.
     public var erro: String?
+    /// Ação do botão dentro da bolha de erro.
+    public var acaoErro: AcaoErroIA?
     /// Verdadeiro enquanto a resposta ainda chega.
     public var pendente: Bool
 
-    public init(id: UUID = UUID(), papel: Papel, texto: String, erro: String? = nil, pendente: Bool = false) {
+    public init(id: UUID = UUID(), papel: Papel, texto: String, erro: String? = nil, acaoErro: AcaoErroIA? = nil, pendente: Bool = false) {
         self.id = id
         self.papel = papel
         self.texto = texto
         self.erro = erro
+        self.acaoErro = acaoErro
         self.pendente = pendente
     }
 }
@@ -70,10 +73,11 @@ public struct Conversa: Equatable, Sendable {
     }
 
     /// Termina com falha. A bolha mostra o motivo; a pergunta continua na conversa.
-    public mutating func falhar(_ motivo: String) {
+    public mutating func falhar(_ motivo: String, acao: AcaoErroIA = .preferencias) {
         guard let i = indicePendente() else { return }
         mensagens[i].pendente = false
         mensagens[i].erro = motivo
+        mensagens[i].acaoErro = acao
     }
 
     /// Para a resposta. O texto parcial fica; sem texto, a bolha some.

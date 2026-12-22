@@ -9,6 +9,7 @@ enum PreferenciasIA {
     static let chaveApiEndereco = "ia.api.endereco"
     static let chaveApiModelo = "ia.api.modelo"
     static let chaveApiAutorizadoPara = "ia.api.autorizadoPara"
+    static let chaveChatGPTBoasVindasDispensada = "ia.chatgpt.boasVindasDispensada"
 
     static var modo: ModoIA {
         ModoIA(rawValue: UserDefaults.standard.string(forKey: chaveModo) ?? "") ?? .automatico
@@ -41,6 +42,22 @@ enum PreferenciasIA {
 
     static func autorizar(_ destino: URL) {
         UserDefaults.standard.set(destino.absoluteString, forKey: chaveApiAutorizadoPara)
+    }
+
+    static var boasVindasChatGPTDispensada: Bool {
+        get { UserDefaults.standard.bool(forKey: chaveChatGPTBoasVindasDispensada) }
+        set { UserDefaults.standard.set(newValue, forKey: chaveChatGPTBoasVindasDispensada) }
+    }
+
+    /// Nome do modelo configurado para o provedor usado (somente leitura no painel).
+    static func modeloAtivo(para tipo: TipoProvedorIA) -> String? {
+        let bruto: String
+        switch tipo {
+        case .aparelho: return nil
+        case .ollama: bruto = ollamaModelo
+        case .apiUsuario: bruto = apiModelo
+        }
+        return bruto.isEmpty ? nil : bruto
     }
 }
 
