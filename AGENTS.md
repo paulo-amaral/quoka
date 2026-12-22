@@ -15,6 +15,7 @@ Leitor e editor de PDF nativo em Swift, com IA adaptativa. Dono: Paulo Amaral. C
 - Build e testes: `swift build --disable-sandbox` e `swift test --disable-sandbox`. Lógica nova no Core precisa de teste.
 - Cada versão: atualizar `CHANGELOG.md` e `QuokaVersion.current`. Sem push na `main` sem revisão do Gandalf.
 - Sem publicar release, enviar ou instalar nada sem autorização do Paulo.
+- Ao fim de cada etapa (depois do QA), mostrar ao Paulo o app rodando com a versão nova, antes do merge em main.
 
 ## Roadmap
 Ver docs/roadmap.md (fases v0.1 a v0.12, inspiradas em PDFgear e Stirling-PDF, sem copiar código).
