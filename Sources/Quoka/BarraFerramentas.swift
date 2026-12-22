@@ -7,6 +7,7 @@ import QuokaCore
 enum AbaFerramentas: String, CaseIterable, Identifiable {
     case inicio = "Início"
     case anotar = "Anotar"
+    case assinar = "Preencher e assinar"
     case paginas = "Páginas"
     case converter = "Converter"
     case proteger = "Proteger"
@@ -27,6 +28,30 @@ struct Comando: Identifiable {
     var acao: () -> Void = {}
 
     var id: String { simbolo + titulo }
+
+    /// Texto da dica: a explicação e, se houver, o atalho gerado do próprio KeyboardShortcut.
+    var dica: String {
+        [ajuda, atalho.map { "(\($0.texto))" }].compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+extension KeyboardShortcut {
+    /// Atalho como o macOS mostra nos menus: modificadores na ordem ⌃⌥⇧⌘ e depois a tecla.
+    var texto: String {
+        var simbolos = ""
+        if modifiers.contains(.control) { simbolos += "⌃" }
+        if modifiers.contains(.option) { simbolos += "⌥" }
+        if modifiers.contains(.shift) { simbolos += "⇧" }
+        if modifiers.contains(.command) { simbolos += "⌘" }
+        let tecla: String
+        switch key {
+        case .delete: tecla = "⌫"
+        case .escape: tecla = "⎋"
+        case .return: tecla = "↩"
+        default: tecla = String(key.character).uppercased()
+        }
+        return simbolos + tecla
+    }
 }
 
 struct BarraFerramentas: View {
@@ -39,7 +64,7 @@ struct BarraFerramentas: View {
             linhaAbas
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
-                    ForEach(Array(grupos(aba).enumerated()), id: \.offset) { indice, grupo in
+                    ForEach(Array(Comando.grupos(aba, modelo: modelo, ia: ia).enumerated()), id: \.offset) { indice, grupo in
                         if indice > 0 { Divider().frame(height: 32) }
                         ForEach(grupo) { BotaoFerramenta(comando: $0) }
                     }
@@ -56,7 +81,7 @@ struct BarraFerramentas: View {
     private var atalhos: some View {
         ZStack {
             ForEach(AbaFerramentas.allCases) { item in
-                ForEach(grupos(item).joined().filter { $0.atalho != nil }) { comando in
+                ForEach(Comando.grupos(item, modelo: modelo, ia: ia).joined().filter { $0.atalho != nil }) { comando in
                     Button("", action: comando.acao)
                         .keyboardShortcut(comando.atalho!)
                         .disabled(comando.desabilitado)
@@ -93,8 +118,12 @@ struct BarraFerramentas: View {
     }
 
     private var semDocumento: Bool { modelo.document == nil }
+}
 
-    private func grupos(_ aba: AbaFerramentas) -> [[Comando]] {
+extension Comando {
+    /// Os comandos de cada aba, em grupos separados por divisória. Também alimenta a janela Atalhos de teclado.
+    @MainActor static func grupos(_ aba: AbaFerramentas, modelo: DocumentModel, ia: ControladorIA) -> [[Comando]] {
+        let semDocumento = modelo.document == nil
         switch aba {
         case .inicio:
             return [
@@ -112,16 +141,16 @@ struct BarraFerramentas: View {
             ]
         case .anotar:
             return [
-                [Comando(titulo: "Destacar", simbolo: "highlighter", ajuda: "Destaca em amarelo o texto selecionado (⌥⌘H)",
+                [Comando(titulo: "Destacar", simbolo: "highlighter", ajuda: "Destaca em amarelo o texto selecionado",
                          atalho: KeyboardShortcut("h", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.marcarSelecao(.destaque, .amarelo) }),
                  Comando(titulo: "Cor", simbolo: "paintbrush", ajuda: "Destaca o texto selecionado com outra cor",
                          desabilitado: semDocumento,
                          opcoes: CorAnotacao.allCases.map { cor in (cor.nome, { modelo.marcarSelecao(.destaque, cor) }) }),
-                 Comando(titulo: "Sublinhar", simbolo: "underline", ajuda: "Sublinha o texto selecionado (⌥⌘U)",
+                 Comando(titulo: "Sublinhar", simbolo: "underline", ajuda: "Sublinha o texto selecionado",
                          atalho: KeyboardShortcut("u", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.marcarSelecao(.sublinhado, .amarelo) }),
-                 Comando(titulo: "Nota…", simbolo: "text.bubble", ajuda: "Cria uma nota adesiva na página atual (⌥⌘N)",
+                 Comando(titulo: "Nota…", simbolo: "text.bubble", ajuda: "Cria uma nota adesiva na página atual",
                          atalho: KeyboardShortcut("n", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.pedirNota() }),
                  Comando(titulo: modelo.desenho.ativo ? "Sair" : "Desenhar",
@@ -129,29 +158,29 @@ struct BarraFerramentas: View {
                          ajuda: modelo.desenho.ativo ? "Volta à seleção de texto (V / Esc)" : "Desenho à mão livre sobre a página (D)",
                          ativo: modelo.desenho.ativo, desabilitado: semDocumento || modelo.organizando,
                          acao: { if modelo.desenho.ativo { modelo.sairDesenhar() } else { modelo.entrarDesenhar() } })],
-                [Comando(titulo: "Marcar…", simbolo: "checkmark.seal", ajuda: "Números de página, marca d'água e carimbo (⇧⌘M)",
+                [Comando(titulo: "Marcar…", simbolo: "checkmark.seal", ajuda: "Números de página, marca d'água e carimbo",
                          atalho: KeyboardShortcut("m", modifiers: [.command, .shift]), desabilitado: semDocumento,
                          acao: { modelo.marcando = true })],
             ]
         case .paginas:
             return [
                 [Comando(titulo: modelo.organizando ? "Sair" : "Organizar", simbolo: "square.grid.2x2",
-                         ajuda: modelo.organizando ? "Volta à leitura do documento (⌥⌘O)" : "Mostra as páginas em grade para reordenar (⌥⌘O)",
+                         ajuda: modelo.organizando ? "Volta à leitura do documento" : "Mostra as páginas em grade para reordenar",
                          atalho: KeyboardShortcut("o", modifiers: [.command, .option]),
                          ativo: modelo.organizando, desabilitado: semDocumento, acao: { modelo.organizando.toggle() }),
-                 Comando(titulo: "Selecionar todas", simbolo: "checklist", ajuda: "Seleciona todas as páginas (⌥⌘A)",
+                 Comando(titulo: "Selecionar todas", simbolo: "checklist", ajuda: "Seleciona todas as páginas",
                          atalho: KeyboardShortcut("a", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.selecao.selecionarTudo(total: modelo.totalPaginas) })],
-                [Comando(titulo: "Girar ←", simbolo: "rotate.left", ajuda: "Gira as páginas selecionadas 90° para a esquerda (⌘[)",
+                [Comando(titulo: "Girar ←", simbolo: "rotate.left", ajuda: "Gira as páginas selecionadas 90° para a esquerda",
                          atalho: KeyboardShortcut("["), desabilitado: semDocumento, acao: { modelo.girarSelecionadas(-90) }),
-                 Comando(titulo: "Girar →", simbolo: "rotate.right", ajuda: "Gira as páginas selecionadas 90° para a direita (⌘])",
+                 Comando(titulo: "Girar →", simbolo: "rotate.right", ajuda: "Gira as páginas selecionadas 90° para a direita",
                          atalho: KeyboardShortcut("]"), desabilitado: semDocumento, acao: { modelo.girarSelecionadas(90) }),
-                 Comando(titulo: "Duplicar", simbolo: "square.on.square", ajuda: "Duplica as páginas selecionadas (⌘D)",
+                 Comando(titulo: "Duplicar", simbolo: "square.on.square", ajuda: "Duplica as páginas selecionadas",
                          atalho: KeyboardShortcut("d"), desabilitado: semDocumento, acao: { modelo.duplicarSelecionadas() }),
-                 Comando(titulo: "Apagar", simbolo: "trash", ajuda: "Apaga as páginas selecionadas (⌘⌫)",
+                 Comando(titulo: "Apagar", simbolo: "trash", ajuda: "Apaga as páginas selecionadas",
                          atalho: KeyboardShortcut(.delete, modifiers: .command), desabilitado: semDocumento,
                          acao: { modelo.apagarSelecionadas() })],
-                [Comando(titulo: "Extrair…", simbolo: "square.and.arrow.up", ajuda: "Salva as páginas selecionadas num PDF novo (⇧⌘E)",
+                [Comando(titulo: "Extrair…", simbolo: "square.and.arrow.up", ajuda: "Salva as páginas selecionadas num PDF novo",
                          atalho: KeyboardShortcut("e", modifiers: [.command, .shift]), desabilitado: semDocumento,
                          acao: { modelo.extrairSelecionadas() }),
                  Comando(titulo: "Inserir", simbolo: "doc.badge.plus", desabilitado: semDocumento, opcoes: [
@@ -187,14 +216,17 @@ struct BarraFerramentas: View {
                  Comando(titulo: "Cores…", simbolo: "paintpalette", ajuda: "Escala de cinza, contraste e outros ajustes de cor",
                          desabilitado: semDocumento, acao: { modelo.ajustandoCores = true })],
             ]
-        case .proteger:
+        case .assinar:
             return [
-                [Comando(titulo: "Assinar…", simbolo: "signature", ajuda: "Coloca uma assinatura desenhada ou de imagem (⌥⌘S)",
+                [Comando(titulo: "Assinar…", simbolo: "signature", ajuda: "Coloca uma assinatura desenhada ou de imagem",
                          atalho: KeyboardShortcut("s", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.assinando = true }),
                  Comando(titulo: "Limpar formulário", simbolo: "arrow.counterclockwise", ajuda: "Apaga o que foi preenchido nos campos",
                          desabilitado: semDocumento, acao: { modelo.limparFormulario() })],
-                [Comando(titulo: "Senha…", simbolo: "lock", ajuda: "Protege o PDF com senha e permissões (⌥⌘P)",
+            ]
+        case .proteger:
+            return [
+                [Comando(titulo: "Senha…", simbolo: "lock", ajuda: "Protege o PDF com senha e permissões",
                          atalho: KeyboardShortcut("p", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.protegendo = true }),
                  Comando(titulo: "Remover senha…", simbolo: "lock.open", desabilitado: semDocumento,
@@ -205,13 +237,13 @@ struct BarraFerramentas: View {
             ]
         case .ia:
             return [
-                [Comando(titulo: "Perguntar", simbolo: "sparkles", ajuda: "Abre o painel para perguntar sobre o PDF (⌘J)",
+                [Comando(titulo: "Perguntar", simbolo: "sparkles", ajuda: "Abre o painel para perguntar sobre o PDF",
                          atalho: KeyboardShortcut("j"), acao: { modelo.painelIAVisivel.toggle() }),
                  Comando(titulo: "Resumir", simbolo: "text.alignleft", ajuda: "Resume o documento inteiro",
                          desabilitado: semDocumento, acao: { modelo.resumirIA(paginasSelecionadas: false) }),
                  Comando(titulo: "Resumir seleção", simbolo: "text.badge.checkmark", ajuda: "Resume só as páginas selecionadas",
                          desabilitado: semDocumento, acao: { modelo.resumirIA(paginasSelecionadas: true) })],
-                [Comando(titulo: "Parar", simbolo: "stop.circle", ajuda: "Interrompe a resposta em andamento (⌘.)",
+                [Comando(titulo: "Parar", simbolo: "stop.circle", ajuda: "Interrompe a resposta em andamento",
                          atalho: KeyboardShortcut(".", modifiers: .command), desabilitado: !ia.ocupado,
                          acao: { ia.parar() })],
             ]
@@ -296,7 +328,7 @@ private struct BotaoFerramenta: View {
         }
         .buttonStyle(.borderless)
         .disabled(comando.desabilitado)
-        .help(comando.ajuda ?? "")
+        .help(comando.dica)
         .accessibilityAddTraits(comando.ativo ? [.isSelected] : [])
     }
 

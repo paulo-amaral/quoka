@@ -38,7 +38,15 @@ struct QuokaApp: App {
                 Button("Buscar") { modelo.alternarBusca() }
                     .keyboardShortcut("f")
             }
+            CommandGroup(after: .help) {
+                ItemMenuAtalhos()
+            }
         }
+        Window("Atalhos de teclado", id: AtalhosView.janela) {
+            AtalhosView(ia: modelo.ia)
+                .environmentObject(modelo)
+        }
+        .defaultSize(width: 420, height: 560)
         MenuBarExtra("Quoka", systemImage: "doc.text.magnifyingglass", isInserted: .constant(BarraMenusQuoka.ativa)) {
             MenuBarQuoka(modelo: modelo)
         }
