@@ -23,7 +23,7 @@ O projeto é um Swift Package, sem projeto Xcode. O `Info.plist` que liga o app 
 - `CFBundleIdentifier` é `app.quoka`.
 - Manter `CFBundleShortVersionString` e `CFBundleVersion` iguais a `QuokaVersion.current`.
 - Assinar o pacote (ainda não feito neste projeto).
-- Ícone: `Resources/Quoka.icns` sai de `scripts/gerar-icone.swift`, que desenha o quokka em vetor no estilo do Capy e do Boto. Para mudar o desenho, edite o script e rode `swift scripts/gerar-icone.swift`.
+- Ícone: `Resources/Quoka.icns` sai de `scripts/gerar-icone.sh`, que junta os PNGs de `assets/quokka_pdf_icon_<lado>x<lado>.png` (16 a 1024 px). Para trocar o desenho, substitua os PNGs e rode o script.
 
 ## Serviços do Finder
 
