@@ -118,7 +118,7 @@ private struct BarraInferior: View {
 
             Button { modelo.girarPagina() } label: { Image(systemName: "arrow.clockwise") }
                 .keyboardShortcut("r")
-                .help("Girar página (R)")
+                .help("Girar página (⌘R)")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 14)
