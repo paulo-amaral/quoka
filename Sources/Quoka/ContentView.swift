@@ -6,7 +6,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BarraFerramentas()
+            BarraFerramentas(ia: modelo.ia)
             Divider()
             HStack(spacing: 0) {
                 if modelo.barraLateralVisivel {
