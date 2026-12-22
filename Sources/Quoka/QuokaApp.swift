@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import QuokaCore
 
 @main
@@ -24,9 +25,9 @@ struct QuokaApp: App {
                     .keyboardShortcut("s", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .undoRedo) {
-                Button("Desfazer") { modelo.desfazer() }
+                Button("Desfazer") { if !Self.editandoTexto("undo:") { modelo.desfazer() } }
                     .keyboardShortcut("z")
-                Button("Refazer") { modelo.refazer() }
+                Button("Refazer") { if !Self.editandoTexto("redo:") { modelo.refazer() } }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
             }
             CommandGroup(after: .textEditing) {
@@ -73,5 +74,13 @@ private struct MenuRecentes: View {
             }
         }
         .disabled(modelo.recentes.isEmpty)
+    }
+}
+
+extension QuokaApp {
+    /// Com um campo de texto em edição (ex.: busca), ⌘Z/⇧⌘Z ficam com o texto, não com as anotações.
+    static func editandoTexto(_ acao: String) -> Bool {
+        guard NSApp.keyWindow?.firstResponder is NSTextView else { return false }
+        return NSApp.sendAction(Selector(acao), to: nil, from: nil)
     }
 }

@@ -169,6 +169,7 @@ extension DocumentModel {
             ]
             let base = Self.corNSColor(a.cor)
             anot.color = a.tipo == .destaque ? base.withAlphaComponent(0.5) : base
+            anot.contents = a.texto
         case .nota:
             anot = PDFAnnotation(bounds: r, forType: .text, withProperties: nil)
             anot.contents = a.texto
