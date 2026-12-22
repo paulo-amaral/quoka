@@ -273,6 +273,15 @@ enum FabricaProvedor {
                 chave: Chaveiro.ler(conta: .apiUsuario),
                 mensagemOffline: nil
             )
+
+        case .chatGPT:
+            return ProvedorChatGPT()
+
+        case .claudeCode:
+            guard let claude = ClaudeCodeLocal.executavel() else {
+                throw ErroIA.indisponivel("Instale o Claude Code e entre com a sua assinatura do Claude.")
+            }
+            return ProvedorClaudeCode(executavel: claude)
         }
     }
 
@@ -283,6 +292,8 @@ enum FabricaProvedor {
         case .openAI: return FormatoCompativel.urlChat(base: "https://api.openai.com/v1")
         case .anthropic: return FormatoAnthropic.urlMessages()
         case .apiUsuario: return FormatoCompativel.urlChat(base: PreferenciasIA.apiEndereco)
+        case .chatGPT: return FormatoChatGPT.urlRespostas
+        case .claudeCode: return URL(string: "https://api.anthropic.com")
         }
     }
 }

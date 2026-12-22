@@ -2,7 +2,7 @@ import Foundation
 
 /// Preferência do usuário: escolha automática ou um provedor fixo.
 public enum ModoIA: String, Codable, CaseIterable, Sendable {
-    case automatico, aparelho, ollama, lmStudio, openAI, anthropic, apiUsuario
+    case automatico, aparelho, ollama, lmStudio, openAI, anthropic, apiUsuario, chatGPT, claudeCode
 }
 
 /// Quais provedores estão prontos agora. A camada de app preenche cada campo.
@@ -13,6 +13,8 @@ public struct DisponibilidadeIA: Equatable, Sendable {
     public var openAI: Bool
     public var anthropic: Bool
     public var apiConfigurada: Bool
+    public var chatGPT: Bool
+    public var claudeCode: Bool
 
     public init(
         aparelho: Bool = false,
@@ -20,7 +22,9 @@ public struct DisponibilidadeIA: Equatable, Sendable {
         lmStudio: Bool = false,
         openAI: Bool = false,
         anthropic: Bool = false,
-        apiConfigurada: Bool = false
+        apiConfigurada: Bool = false,
+        chatGPT: Bool = false,
+        claudeCode: Bool = false
     ) {
         self.aparelho = aparelho
         self.ollama = ollama
@@ -28,6 +32,8 @@ public struct DisponibilidadeIA: Equatable, Sendable {
         self.openAI = openAI
         self.anthropic = anthropic
         self.apiConfigurada = apiConfigurada
+        self.chatGPT = chatGPT
+        self.claudeCode = claudeCode
     }
 
     public func disponivel(_ tipo: TipoProvedorIA) -> Bool {
@@ -38,13 +44,15 @@ public struct DisponibilidadeIA: Equatable, Sendable {
         case .openAI: return openAI
         case .anthropic: return anthropic
         case .apiUsuario: return apiConfigurada
+        case .chatGPT: return chatGPT
+        case .claudeCode: return claudeCode
         }
     }
 }
 
 public enum EscolhaIA {
-    /// Ordem da escolha automática: aparelho, locais (Ollama, LM Studio) e só depois APIs externas.
-    public static let ordemAutomatica: [TipoProvedorIA] = [.aparelho, .ollama, .lmStudio, .openAI, .anthropic, .apiUsuario]
+    /// Ordem da escolha automática: aparelho, locais (Ollama, LM Studio) e só depois serviços externos.
+    public static let ordemAutomatica: [TipoProvedorIA] = [.aparelho, .ollama, .lmStudio, .openAI, .anthropic, .chatGPT, .claudeCode, .apiUsuario]
 
     /// Provedor a usar. Modo fixo só vale se estiver disponível; nunca cai para outro sem avisar.
     public static func escolher(modo: ModoIA, disponibilidade: DisponibilidadeIA) -> TipoProvedorIA? {
@@ -63,6 +71,10 @@ public enum EscolhaIA {
             return disponibilidade.anthropic ? .anthropic : nil
         case .apiUsuario:
             return disponibilidade.apiConfigurada ? .apiUsuario : nil
+        case .chatGPT:
+            return disponibilidade.chatGPT ? .chatGPT : nil
+        case .claudeCode:
+            return disponibilidade.claudeCode ? .claudeCode : nil
         }
     }
 

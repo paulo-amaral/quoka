@@ -1,17 +1,24 @@
 import SwiftUI
 import QuokaCore
 
-/// Painel lateral "Perguntar ao PDF": conversa em bolhas, campo fixo no rodapé.
-/// Citações "p. N" viram links que levam à página.
+/// Painel lateral "Perguntar ao documento", com controles do sistema, como um inspetor do Pages:
+/// pergunta em fundo neutro, resposta em texto corrido, provedor num menu padrão. Citações "p. N" viram links.
 struct PainelIAView: View {
     @EnvironmentObject var modelo: DocumentModel
     @ObservedObject var ia: ControladorIA
+    @ObservedObject var abas: Abas
     @State private var confirmandoNova = false
     @State private var copiado = false
     @State private var modoEscolhido: ModoIA = PreferenciasIA.modo
+    @FocusState private var campoFocado: Bool
     @Environment(\.accessibilityReduceMotion) private var reduzirMovimento
 
     private static let esquemaPagina = "quoka-pagina"
+    private static let esquemaDocumento = "quoka-doc"
+
+    private var varios: Bool { abas.usarConversaGeral }
+    /// Nomes das abas citáveis, só quando a conversa é sobre várias.
+    private var nomes: [String] { varios ? abas.abertos.map(\.nome) : [] }
     private static let sugestoes = [
         "Resumir o documento",
         "Quais são os pontos principais?",
@@ -26,20 +33,20 @@ struct PainelIAView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             cabecalho
-            selectorProvedor
-            Divider()
             conversa
             if let aviso = ia.aviso {
                 Label(aviso, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Divider()
             if let progresso = ia.progressoPreparacao {
                 linhaProgresso(progresso)
             }
             if let chip = modelo.trechoPendenteIA {
                 chipTrecho(chip)
+            }
+            if abas.abertos.count > 1 {
+                escopo
             }
             campo
             rodape
@@ -47,6 +54,7 @@ struct PainelIAView: View {
         .padding(12)
         .frame(width: 320)
         .frame(maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.openURL, OpenURLAction { url in abrirPagina(url) })
         .alert("Começar nova conversa?", isPresented: $confirmandoNova) {
             Button("Cancelar", role: .cancel) {}
@@ -58,47 +66,60 @@ struct PainelIAView: View {
 
     private var cabecalho: some View {
         HStack {
-            Text("Perguntar ao PDF").font(.headline)
+            Text(varios ? "Perguntar aos documentos" : "Perguntar ao documento")
+                .font(.headline)
             Spacer()
-            Button { confirmandoNova = true } label: { Image(systemName: "plus.bubble") }
+            Button { confirmandoNova = true } label: { Image(systemName: "square.and.pencil").frame(width: 24, height: 24) }
                 .buttonStyle(.borderless)
-                .help("Nova conversa")
+                .help("Apaga a conversa deste documento e começa outra")
                 .accessibilityLabel("Nova conversa")
                 .disabled(ia.conversa.vazia || ia.ocupado)
-            Button { modelo.painelIAVisivel = false } label: { Image(systemName: "xmark") }
-                .buttonStyle(.borderless)
-                .help("Fechar painel (⌘J)")
-                .accessibilityLabel("Fechar painel de IA")
         }
     }
 
-    /// Um clique abre a lista; uma escolha troca o provedor da próxima pergunta.
-    private var selectorProvedor: some View {
+    /// Rodapé: provedor num menu padrão, ajustes, e uma linha só com para onde o texto vai e quem cobra.
+    /// A cor laranja não é usada: o símbolo já diz que o texto sai do Mac.
+    private var rodape: some View {
         let aviso = Privacidade.indicador(
             modo: modoEscolhido,
             usado: ia.usado,
             lmStudioLocal: Privacidade.ehLocalhost(PreferenciasIA.lmStudioEndereco),
             apiLocal: Privacidade.ehLocalhost(PreferenciasIA.apiEndereco)
         )
-        return HStack(spacing: 8) {
-            Menu {
-                ForEach(ModoIA.allCases, id: \.self) { modo in
-                    Button(modo == modoEscolhido ? "✓ \(modo.nome)" : modo.nome) { escolher(modo) }
+        let cobranca = EstadoPainelIA.textoCobranca(provedor: ia.usado, saiDoMac: ia.usadoSaiDoMac)
+        let respondido = ia.usado.map { ["Respondido por \($0.nome)", ia.modeloUsado].compactMap { $0 }.joined(separator: ", modelo ") }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Picker("Provedor", selection: Binding(get: { modoEscolhido }, set: { escolher($0) })) {
+                    ForEach(ModoIA.allCases, id: \.self) { Text($0.nome).tag($0) }
                 }
-            } label: {
-                Text(modoEscolhido.nome).font(.callout)
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .controlSize(.small)
+                .fixedSize()
+                .disabled(ia.ocupado)
+                .help(ia.ocupado ? "Espere a resposta terminar para trocar" : "Quem responde à próxima pergunta")
+                Spacer()
+                Button { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) } label: {
+                    Image(systemName: "gearshape").frame(width: 24, height: 24)
+                }
+                .buttonStyle(.borderless)
+                .help("Contas, chaves e modelos de IA (⌘,)")
+                .accessibilityLabel("Preferências de IA")
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(ia.ocupado)
-            .accessibilityLabel("Provedor de IA: \(modoEscolhido.nome)")
-            .help(ia.ocupado ? "Espere a resposta terminar para trocar" : "Trocar provedor")
-            Label(aviso.texto, systemImage: aviso.simbolo)
+            Label([aviso.texto, cobranca].compactMap { $0 }.joined(separator: " · "), systemImage: aviso.simbolo)
                 .font(.caption)
-                .foregroundStyle(aviso.saiDoMac ? Color.orange : Color.secondary)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .help(respondido ?? aviso.texto)
+            if modoEscolhido == .automatico, let respondido {
+                Text(respondido)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func escolher(_ modo: ModoIA) {
@@ -132,15 +153,20 @@ struct PainelIAView: View {
     }
 
     private var ajuda: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pergunte algo sobre o documento ou peça um resumo. As respostas citam a página, como (p. 12); clique nela para ir até lá.")
+        VStack(alignment: .leading, spacing: 6) {
+            Text(varios
+                 ? "Pergunte sobre os \(abas.abertos.count) PDFs abertos. As respostas citam o documento e a página, como (Contrato, p. 3); clique para ir até lá."
+                 : "As respostas citam a página, como (p. 12). Clique na citação para ir até ela.")
+                .font(.callout)
                 .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
             let lista = modelo.textoSelecionado().isEmpty ? Self.sugestoes : Self.sugestoesTrecho
             ForEach(lista, id: \.self) { texto in
-                Button(texto) { sugerir(texto) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(modelo.document == nil || ia.ocupado)
+                Button { sugerir(texto) } label: {
+                    Text(texto).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.link)
+                .disabled(modelo.document == nil || ia.ocupado)
             }
         }
     }
@@ -158,13 +184,19 @@ struct PainelIAView: View {
                     .buttonStyle(.link)
                     .font(.caption)
             } else if !mensagem.texto.isEmpty {
-                Text(eUsuario ? AttributedString(mensagem.texto) : Self.comLinks(mensagem.texto, total: modelo.totalPaginas))
-                    .textSelection(.enabled)
-                    .padding(9)
-                    .background(
-                        eUsuario ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 10)
-                    )
+                if eUsuario {
+                    Text(mensagem.texto)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous).strokeBorder(Color(nsColor: .separatorColor)))
+                        .padding(.leading, 32)
+                } else {
+                    Text(Self.comLinks(mensagem.texto, total: modelo.totalPaginas, documentos: nomes))
+                        .textSelection(.enabled)
+                        .lineSpacing(3)
+                }
                 if !eUsuario {
                     let citadas = Citacoes.paginas(mensagem.texto).filter { $0 >= 1 && $0 <= modelo.totalPaginas }
                     if !citadas.isEmpty {
@@ -173,7 +205,7 @@ struct PainelIAView: View {
                 }
             }
             if !eUsuario && !mensagem.pendente && mensagem.id == ia.conversa.mensagens.last(where: { $0.papel == .assistente })?.id && mensagem.erro == nil && !mensagem.texto.isEmpty {
-                Button { copiar(mensagem.texto) } label: {
+                Button { copiar(TextoResposta.semMarkdown(mensagem.texto)) } label: {
                     Label(copiado ? "Copiado" : "Copiar resposta", systemImage: copiado ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(.borderless)
@@ -192,39 +224,45 @@ struct PainelIAView: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-            Text("A pensar…")
+            Text("Respondendo…")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .accessibilityLabel("A pensar")
+        .accessibilityLabel("Respondendo")
     }
 
     private var campo: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Conecte uma IA para perguntar", text: $ia.pergunta, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(1...4)
+            TextField(varios ? "Pergunte sobre os PDFs abertos…" : "Pergunte sobre este documento…", text: $ia.pergunta, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(2...5)
+                .focused($campoFocado)
                 .onSubmit { modelo.perguntarIA() }
                 .disabled(ia.ocupado || modelo.document == nil)
                 .accessibilityLabel("Pergunta")
             if ia.ocupado {
-                Button { ia.parar() } label: {
-                    Image(systemName: "stop.circle.fill").font(.title2)
-                }
+                Button { ia.parar() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
                 .buttonStyle(.borderless)
                 .keyboardShortcut(".", modifiers: .command)
                 .help("Parar resposta (⌘.)")
                 .accessibilityLabel("Parar")
             } else {
-                Button { modelo.perguntarIA() } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.title2)
-                }
+                Button { modelo.perguntarIA() } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                 .buttonStyle(.borderless)
                 .disabled(modelo.document == nil || ia.pergunta.trimmingCharacters(in: .whitespaces).isEmpty)
                 .help("Enviar (Enter)")
                 .accessibilityLabel("Enviar")
             }
         }
+        .padding(.leading, 8)
+        .padding(.trailing, 4)
+        .padding(.vertical, 5)
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous)
+                .strokeBorder(campoFocado ? Color.accentColor : Color(nsColor: .separatorColor))
+        )
+        .onTapGesture { campoFocado = true }
     }
 
     private func botoesCitacoes(_ paginas: [Int]) -> some View {
@@ -261,7 +299,7 @@ struct PainelIAView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous))
     }
 
     private func linhaProgresso(_ progresso: ControladorIA.ProgressoPreparacao) -> some View {
@@ -278,36 +316,6 @@ struct PainelIAView: View {
         switch acao {
         case .preferencias:
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-        }
-    }
-
-    private var rodape: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let tipo = ia.usado {
-                Text("Respondido por: \(tipo.nome)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let modeloAtivo = ia.modeloUsado {
-                    Text("Modelo: \(modeloAtivo)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let linhaCobranca = EstadoPainelIA.textoCobranca(provedor: tipo, saiDoMac: ia.usadoSaiDoMac) {
-                    Text(linhaCobranca)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if ia.usadoSaiDoMac {
-                    Label("O texto deste pedido saiu do Mac.", systemImage: "arrow.up.forward.app")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            Button("Preferências de IA…") {
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-            }
-            .buttonStyle(.link)
-            .font(.caption)
         }
     }
 
@@ -341,7 +349,26 @@ struct PainelIAView: View {
         }
     }
 
+    /// Este documento ou todas as abas com PDF. A conversa de cada escolha fica guardada à parte.
+    private var escopo: some View {
+        Picker("Perguntar sobre", selection: $abas.perguntarTodos) {
+            Text("Este documento").tag(false)
+            Text("Todos os abertos (\(abas.abertos.count))").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .disabled(ia.ocupado)
+        .help("Pergunta só sobre esta aba ou sobre todos os PDFs abertos de uma vez")
+    }
+
     private func abrirPagina(_ url: URL) -> OpenURLAction.Result {
+        if url.scheme == Self.esquemaDocumento,
+           let partes = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let numero = Int(partes.fragment ?? "") {
+            abas.ir(paraDocumento: partes.path, pagina: numero)
+            return .handled
+        }
         guard url.scheme == Self.esquemaPagina,
               let numero = Int(url.absoluteString.replacingOccurrences(of: "\(Self.esquemaPagina):", with: "")),
               numero >= 1, numero <= modelo.totalPaginas else {
@@ -351,10 +378,10 @@ struct PainelIAView: View {
         return .handled
     }
 
-    /// Transforma "p. 12" da resposta em link. Texto comum continua igual.
-    static func comLinks(_ texto: String, total: Int) -> AttributedString {
+    /// Tira o Markdown que sobrou e transforma "p. 12" e "(Contrato, p. 3)" em links.
+    static func comLinks(_ texto: String, total: Int, documentos: [String] = []) -> AttributedString {
         var saida = AttributedString()
-        for segmento in Citacoes.segmentos(texto) {
+        for segmento in Citacoes.segmentos(TextoResposta.semMarkdown(texto), documentos: documentos) {
             switch segmento {
             case .texto(let trecho):
                 saida.append(AttributedString(trecho))
@@ -365,6 +392,14 @@ struct PainelIAView: View {
                 }
                 var link = AttributedString("p. \(numero)")
                 link.link = URL(string: "\(esquemaPagina):\(numero)")
+                saida.append(link)
+            case .paginaDe(let documento, let numero):
+                var partes = URLComponents()
+                partes.scheme = esquemaDocumento
+                partes.path = documento
+                partes.fragment = "\(numero)"
+                var link = AttributedString("\(documento), p. \(numero)")
+                link.link = partes.url
                 saida.append(link)
             }
         }

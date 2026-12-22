@@ -28,6 +28,14 @@ public enum Relevancia {
         return saida
     }
 
+    /// Vários documentos: cada um recebe a mesma parte do orçamento, para um PDF longo não esconder os outros.
+    public static func selecionarPorDocumento(consulta: String, grupos: [[Trecho]], orcamento: Int) -> [Trecho] {
+        let cheios = grupos.filter { !$0.isEmpty }
+        guard !cheios.isEmpty else { return [] }
+        let parte = orcamento / cheios.count
+        return cheios.flatMap { selecionar(consulta: consulta, trechos: $0, orcamento: parte) }
+    }
+
     /// Devolve trechos em ordem de página, cabendo no orçamento de caracteres.
     /// Sem nenhuma palavra da pergunta nos trechos, devolve lista vazia (o modelo dirá que não encontrou).
     /// Se a pergunta só tiver palavras vazias, devolve o começo do documento.

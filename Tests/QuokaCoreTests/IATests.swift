@@ -229,8 +229,8 @@ final class EscolhaIATests: XCTestCase {
         XCTAssertFalse(EscolhaIA.exigeAutorizacao(.ollama, jaAutorizado: false))
     }
 
-    func testSoApiSaiDoMac() {
-        XCTAssertEqual(TipoProvedorIA.allCases.filter(\.saiDoMac), [.openAI, .anthropic, .apiUsuario])
+    func testSoNuvemSaiDoMac() {
+        XCTAssertEqual(TipoProvedorIA.allCases.filter(\.saiDoMac), [.openAI, .anthropic, .apiUsuario, .chatGPT, .claudeCode])
     }
 }
 

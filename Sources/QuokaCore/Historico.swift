@@ -4,6 +4,8 @@ import Foundation
 public enum TipoOperacao: String, Equatable, Sendable {
     case anotacao
     case paginas
+    /// Objeto solto no PDF: traço, apagamento da borracha ou assinatura.
+    case objeto
 }
 
 /// Pilhas de desfazer e refazer genéricas. Guardam estados anteriores (ou o tipo da operação).

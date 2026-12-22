@@ -34,6 +34,35 @@ final class AnotacoesTests: XCTestCase {
         XCTAssertEqual(a.anotacoes(naPagina: 2).map(\.id), [outra.id])
     }
 
+    func testEditarTextoDaNotaComDesfazerERefazer() {
+        var lista = Anotacoes()
+        let nota = Anotacao(tipo: .nota, pagina: 0, texto: "Ligar", retangulo: Retangulo(x: 0.1, y: 0.9, largura: 0.04, altura: 0.03))
+        lista.adicionar(nota)
+        lista.marcarSalvo()
+
+        let efeito = lista.editarTexto(id: nota.id, texto: "Ligar amanhã")
+        XCTAssertEqual(efeito, .editado(antes: nota, depois: lista.todas[0]))
+        XCTAssertEqual(lista.todas.map(\.texto), ["Ligar amanhã"])
+        XCTAssertEqual(lista.todas[0].id, nota.id)
+        XCTAssertTrue(lista.naoSalvo)
+
+        let editada = lista.todas[0]
+        XCTAssertEqual(lista.desfazer(), .editado(antes: editada, depois: nota))
+        XCTAssertEqual(lista.todas.map(\.texto), ["Ligar"])
+        lista.refazer()
+        XCTAssertEqual(lista.todas.map(\.texto), ["Ligar amanhã"])
+    }
+
+    func testEditarSemMudarOTextoNaoEntraNoHistorico() {
+        var lista = Anotacoes()
+        let nota = Anotacao(tipo: .nota, pagina: 0, texto: "Ligar", retangulo: Retangulo(x: 0.1, y: 0.9, largura: 0.04, altura: 0.03))
+        lista.adicionar(nota)
+        XCTAssertNil(lista.editarTexto(id: nota.id, texto: "Ligar"))
+        XCTAssertNil(lista.editarTexto(id: UUID(), texto: "x"))
+        lista.desfazer()
+        XCTAssertTrue(lista.todas.isEmpty)
+    }
+
     func testRemoverPeloId() {
         var a = Anotacoes()
         let x = destaque(pagina: 0)

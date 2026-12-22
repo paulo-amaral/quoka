@@ -115,7 +115,7 @@ final class CanvasDesenhoView: NSView {
         anotacao.add(path)
 
         pagina.addAnnotation(anotacao)
-        modelo.registrarAcaoDesenho(.adicionado(pagina: pagina, anotacao: anotacao))
+        modelo.registrarObjeto(.adicionado(pagina: pagina, anotacao: anotacao))
     }
 
     private func apagarEm(pontoPDFView: CGPoint, pdfView: PDFView, modelo: DocumentModel) {
@@ -124,7 +124,7 @@ final class CanvasDesenhoView: NSView {
         for anotacao in pagina.annotations.reversed() where anotacao.type == "Ink" {
             if anotacao.bounds.insetBy(dx: -8, dy: -8).contains(pontoPagina) {
                 pagina.removeAnnotation(anotacao)
-                modelo.registrarAcaoDesenho(.removido(pagina: pagina, anotacao: anotacao))
+                modelo.registrarObjeto(.removido(pagina: pagina, anotacao: anotacao))
                 break
             }
         }

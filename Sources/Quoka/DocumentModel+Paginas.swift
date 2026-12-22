@@ -40,6 +40,8 @@ extension DocumentModel {
         mapa = [:]
         anotacoes = Anotacoes()
         carregarAnotacoesExistentes(doc)
+        // Traços e assinaturas apontam para objetos do PDF anterior: o PDF restaurado já os contém.
+        historicoObjetos.limpar()
         operacoes.manter { $0 == .paginas }
     }
 

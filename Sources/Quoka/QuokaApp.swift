@@ -5,50 +5,24 @@ import QuokaCore
 @main
 struct QuokaApp: App {
     @NSApplicationDelegateAdaptor(Encerramento.self) private var encerramento
-    @StateObject private var modelo = DocumentModel()
+    /// Só para listar os atalhos: a janela de atalhos não depende de um documento aberto.
+    @StateObject private var modeloAtalhos = DocumentModel()
 
     var body: some Scene {
-        WindowGroup("Quoka", id: BarraMenusQuoka.janelaPrincipal) {
-            ContentView()
-                .environmentObject(modelo)
+        // Uma janela só, com uma aba por documento (Abas).
+        Window("Quoka", id: BarraMenusQuoka.janelaPrincipal) {
+            JanelaPrincipal(abas: .compartilhadas)
         }
-        // Arquivos abertos pelo Finder vão para a janela existente, não criam outra vazia.
-        .handlesExternalEvents(matching: [])
         .defaultSize(width: 1100, height: 750)
         // Só os menus padrão do macOS: os demais comandos e seus atalhos ficam na BarraFerramentas.
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("Abrir…") { modelo.abrirPainel() }
-                    .keyboardShortcut("o")
-                MenuRecentes(modelo: modelo)
-            }
-            CommandGroup(replacing: .saveItem) {
-                Button("Salvar") { modelo.salvar() }
-                    .keyboardShortcut("s")
-                Button("Salvar como…") { modelo.salvarComo() }
-                    .keyboardShortcut("s", modifiers: [.command, .shift])
-            }
-            CommandGroup(replacing: .undoRedo) {
-                Button("Desfazer") { if !Self.editandoTexto("undo:") { modelo.desfazer() } }
-                    .keyboardShortcut("z")
-                Button("Refazer") { if !Self.editandoTexto("redo:") { modelo.refazer() } }
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
-            }
-            CommandGroup(after: .textEditing) {
-                Button("Buscar") { modelo.alternarBusca() }
-                    .keyboardShortcut("f")
-            }
-            CommandGroup(after: .help) {
-                ItemMenuAtalhos()
-            }
-        }
+        .commands { ComandosQuoka() }
         Window("Atalhos de teclado", id: AtalhosView.janela) {
-            AtalhosView(ia: modelo.ia)
-                .environmentObject(modelo)
+            AtalhosView(ia: modeloAtalhos.ia)
+                .environmentObject(modeloAtalhos)
         }
         .defaultSize(width: 420, height: 560)
         MenuBarExtra("Quoka", systemImage: "doc.text.magnifyingglass", isInserted: .constant(BarraMenusQuoka.ativa)) {
-            MenuBarQuoka(modelo: modelo)
+            MenuBarQuoka()
         }
         Settings {
             TabView {
@@ -61,21 +35,69 @@ struct QuokaApp: App {
     }
 }
 
+/// Menus Arquivo e Editar. Agem sobre o documento da aba em primeiro plano.
+private struct ComandosQuoka: Commands {
+    @FocusedObject private var modelo: DocumentModel?
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Nova aba") { Abas.compartilhadas.nova() }
+                .keyboardShortcut("t")
+            Button("Abrir…") { Abas.escolherEAbrir() }
+                .keyboardShortcut("o")
+            MenuRecentes()
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button("Fechar aba") { Abas.compartilhadas.fechar(Abas.compartilhadas.ativa) }
+                .keyboardShortcut("w")
+            Divider()
+            Button("Salvar") { modelo?.salvar() }
+                .keyboardShortcut("s")
+                .disabled(modelo?.document == nil)
+            Button("Salvar como…") { modelo?.salvarComo() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(modelo?.document == nil)
+            Button("Reverter ao último salvo…") { modelo?.reverter() }
+                .disabled(modelo?.temAlteracoes != true)
+        }
+        CommandGroup(replacing: .undoRedo) {
+            Button("Desfazer") { if !QuokaApp.editandoTexto("undo:") { modelo?.desfazer() } }
+                .keyboardShortcut("z")
+            Button("Refazer") { if !QuokaApp.editandoTexto("redo:") { modelo?.refazer() } }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Buscar") { modelo?.alternarBusca() }
+                .keyboardShortcut("f")
+                .disabled(modelo?.document == nil)
+        }
+        CommandGroup(before: .windowList) {
+            Button("Próxima aba") { Abas.compartilhadas.passar(1) }
+                .keyboardShortcut(.tab, modifiers: .control)
+            Button("Aba anterior") { Abas.compartilhadas.passar(-1) }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+            Divider()
+        }
+        CommandGroup(after: .help) {
+            ItemMenuAtalhos()
+        }
+    }
+}
+
 /// Menu Arquivo > Abrir recente. É uma view própria para atualizar quando a lista muda.
 private struct MenuRecentes: View {
-    @ObservedObject var modelo: DocumentModel
-
     var body: some View {
+        let recentes = DocumentModel.recentesSalvos
         Menu("Abrir recente") {
-            ForEach(modelo.recentes, id: \.self) { arquivo in
-                Button(arquivo.lastPathComponent) { modelo.abrir(arquivo) }
+            ForEach(recentes, id: \.self) { arquivo in
+                Button(arquivo.lastPathComponent) { Abas.abrir(arquivo) }
             }
-            if !modelo.recentes.isEmpty {
+            if !recentes.isEmpty {
                 Divider()
-                Button("Limpar lista") { modelo.limparRecentes() }
+                Button("Limpar lista") { DocumentModel.limparRecentesSalvos() }
             }
         }
-        .disabled(modelo.recentes.isEmpty)
+        .disabled(recentes.isEmpty)
     }
 }
 

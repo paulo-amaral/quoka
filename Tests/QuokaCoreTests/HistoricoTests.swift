@@ -43,4 +43,38 @@ final class HistoricoTests: XCTestCase {
         h.limpar()
         XCTAssertFalse(h.podeDesfazer)
     }
+
+    /// O ⌘Z único desfaz na ordem inversa, misturando anotação, objeto (traço, assinatura) e páginas,
+    /// e refaz na ordem original.
+    func testOperacoesMisturadasDesfazemEmOrdemInversa() {
+        var h = Historico<TipoOperacao>()
+        h.registrar(.anotacao)
+        h.registrar(.objeto)
+        h.registrar(.paginas)
+        h.registrar(.objeto)
+        var desfeitas: [TipoOperacao] = []
+        while let topo = h.topoDesfazer {
+            desfeitas.append(topo)
+            _ = h.desfazer(atual: topo)
+        }
+        XCTAssertEqual(desfeitas, [.objeto, .paginas, .objeto, .anotacao])
+        var refeitas: [TipoOperacao] = []
+        while let topo = h.topoRefazer {
+            refeitas.append(topo)
+            _ = h.refazer(atual: topo)
+        }
+        XCTAssertEqual(refeitas, [.anotacao, .objeto, .paginas, .objeto])
+    }
+
+    /// Depois de mexer nas páginas, só os passos de páginas continuam valendo.
+    func testManterPaginasTiraObjetos() {
+        var h = Historico<TipoOperacao>()
+        h.registrar(.objeto)
+        h.registrar(.paginas)
+        h.registrar(.anotacao)
+        h.manter { $0 == .paginas }
+        XCTAssertEqual(h.topoDesfazer, .paginas)
+        _ = h.desfazer(atual: .paginas)
+        XCTAssertFalse(h.podeDesfazer)
+    }
 }

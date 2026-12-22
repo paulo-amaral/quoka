@@ -2,7 +2,8 @@ import SwiftUI
 import AppKit
 import QuokaCore
 
-/// Abas de ferramentas no topo da janela, no estilo do PDFgear. É o único lugar desses comandos:
+/// Abas de ferramentas na barra de título (controle segmentado do macOS) e faixa de ferramentas logo abaixo,
+/// como no Pages e no Keynote; a organização em abas vem do PDFgear. É o único lugar desses comandos:
 /// a barra de menus guarda só os menus padrão do macOS (Arquivo, Editar), sem repetir as abas.
 enum AbaFerramentas: String, CaseIterable, Identifiable {
     case inicio = "Início"
@@ -14,6 +15,31 @@ enum AbaFerramentas: String, CaseIterable, Identifiable {
     case ia = "IA"
 
     var id: Self { self }
+
+    var simbolo: String {
+        switch self {
+        case .inicio: "house"
+        case .anotar: "highlighter"
+        case .assinar: "signature"
+        case .paginas: "square.grid.2x2"
+        case .converter: "arrow.triangle.2.circlepath"
+        case .proteger: "lock"
+        case .ia: "sparkle"
+        }
+    }
+
+    /// Dica do segmento: o que a aba reúne.
+    var ajuda: String {
+        switch self {
+        case .inicio: "Abrir, salvar, zoom e propriedades"
+        case .anotar: "Destacar, sublinhar, notas e desenho"
+        case .assinar: "Assinatura e campos de formulário"
+        case .paginas: "Organizar, girar, juntar e dividir páginas"
+        case .converter: "OCR, tradução, imagens e compressão"
+        case .proteger: "Senha, permissões e achatar"
+        case .ia: "Perguntar ao documento e resumir"
+        }
+    }
 }
 
 /// Um comando da barra. Com `opcoes`, o clique abre um menu em vez de rodar `acao`.
@@ -58,23 +84,65 @@ struct BarraFerramentas: View {
     @EnvironmentObject var modelo: DocumentModel
     @ObservedObject var ia: ControladorIA
     @AppStorage("abaFerramentas") private var aba: AbaFerramentas = .inicio
+    @AppStorage(TemaLeitura.chave) private var tema: TemaLeitura = .original
 
     var body: some View {
-        VStack(spacing: 0) {
-            linhaAbas
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(Array(Comando.grupos(aba, modelo: modelo, ia: ia).enumerated()), id: \.offset) { indice, grupo in
-                        if indice > 0 { Divider().frame(height: 32) }
-                        ForEach(grupo) { BotaoFerramenta(comando: $0) }
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-            }
+        // Janela larga: ícone e rótulo. Estreita: só ícones, com a dica no lugar do rótulo. Muito estreita: rola.
+        ViewThatFits(in: .horizontal) {
+            linha(rotulos: true)
+            linha(rotulos: false)
+            ScrollView(.horizontal, showsIndicators: false) { linha(rotulos: false) }
         }
+        .frame(maxWidth: .infinity)
         .background(.bar)
         .background(atalhos)
+        .toolbar { barraDaJanela }
+    }
+
+    private func linha(rotulos: Bool) -> some View {
+        HStack(spacing: rotulos ? 2 : 4) {
+            ForEach(Array(Comando.grupos(aba, modelo: modelo, ia: ia).enumerated()), id: \.offset) { indice, grupo in
+                if indice > 0 { Divider().frame(height: rotulos ? 28 : 18).padding(.horizontal, 6) }
+                ForEach(grupo) { BotaoFerramenta(comando: $0, rotulo: rotulos) }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, rotulos ? 3 : 4)
+        .fixedSize()
+    }
+
+    /// Barra de título da janela: navegação à esquerda, abas no centro, tema e busca à direita.
+    @ToolbarContentBuilder
+    private var barraDaJanela: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Button { modelo.barraLateralVisivel.toggle() } label: { Label("Barra lateral", systemImage: "sidebar.left") }
+                .help(modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral")
+            Button { modelo.desfazer() } label: { Label("Desfazer", systemImage: "arrow.uturn.backward") }
+                .help("Desfazer (⌘Z)")
+                .disabled(modelo.document == nil)
+            Button { modelo.refazer() } label: { Label("Refazer", systemImage: "arrow.uturn.forward") }
+                .help("Refazer (⇧⌘Z)")
+                .disabled(modelo.document == nil)
+        }
+        ToolbarItem(placement: .principal) {
+            SeletorAbas(aba: $aba)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                Picker("Tema da página", selection: $tema) {
+                    ForEach(TemaLeitura.allCases) { Label($0.rawValue, systemImage: $0.simbolo).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label("Tema", systemImage: "circle.lefthalf.filled")
+            }
+            .help("Cor da página para ler: Original, Sépia ou Noite")
+            Button { modelo.alternarBusca() } label: { Label("Buscar", systemImage: "magnifyingglass") }
+                .help(modelo.buscaVisivel ? "Fechar busca (⌘F)" : "Buscar (⌘F)")
+            // Como o inspetor do Pages: o painel lateral direito abre e fecha pelo canto da barra.
+            Button { modelo.painelIAVisivel.toggle() } label: { Label("Perguntar ao documento", systemImage: "sidebar.trailing") }
+                .help(modelo.painelIAVisivel ? "Esconder o painel de perguntas (⌘J)" : "Perguntar ao documento (⌘J)")
+        }
     }
 
     /// Os atalhos valem em qualquer aba, não só na que está aberta: botões invisíveis com todos eles.
@@ -93,31 +161,6 @@ struct BarraFerramentas: View {
         .accessibilityHidden(true)
     }
 
-    /// Linha de cima: barra lateral, desfazer/refazer, abas em texto sublinhadas e busca à direita.
-    private var linhaAbas: some View {
-        HStack(spacing: 4) {
-            BotaoIcone("sidebar.left", rotulo: "Barra lateral",
-                       ajuda: modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral") {
-                modelo.barraLateralVisivel.toggle()
-            }
-            BotaoIcone("arrow.uturn.backward", rotulo: "Desfazer", ajuda: "Desfazer (⌘Z)", desabilitado: semDocumento) {
-                modelo.desfazer()
-            }
-            BotaoIcone("arrow.uturn.forward", rotulo: "Refazer", ajuda: "Refazer (⇧⌘Z)", desabilitado: semDocumento) {
-                modelo.refazer()
-            }
-            ForEach(AbaFerramentas.allCases) { item in
-                AbaTexto(titulo: item.rawValue, selecionada: item == aba) { aba = item }
-            }
-            .padding(.leading, 8)
-            Spacer()
-            BotaoIcone("magnifyingglass", rotulo: "Buscar", ajuda: "Buscar (⌘F)") { modelo.alternarBusca() }
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 4)
-    }
-
-    private var semDocumento: Bool { modelo.document == nil }
 }
 
 extension Comando {
@@ -221,6 +264,10 @@ extension Comando {
                 [Comando(titulo: "Assinar…", simbolo: "signature", ajuda: "Coloca uma assinatura desenhada ou de imagem",
                          atalho: KeyboardShortcut("s", modifiers: [.command, .option]), desabilitado: semDocumento,
                          acao: { modelo.assinando = true }),
+                 Comando(titulo: "Detectar campos", simbolo: "rectangle.and.text.magnifyingglass",
+                         ajuda: "Acha linhas, caixas e rótulos e cria campos para preencher",
+                         desabilitado: semDocumento || modelo.ocrProgresso != nil,
+                         acao: { modelo.detectarCamposFormulario() }),
                  Comando(titulo: "Limpar formulário", simbolo: "arrow.counterclockwise", ajuda: "Apaga o que foi preenchido nos campos",
                          desabilitado: semDocumento, acao: { modelo.limparFormulario() })],
             ]
@@ -237,8 +284,9 @@ extension Comando {
             ]
         case .ia:
             return [
-                [Comando(titulo: "Perguntar", simbolo: "sparkles", ajuda: "Abre o painel para perguntar sobre o PDF",
-                         atalho: KeyboardShortcut("j"), acao: { modelo.painelIAVisivel.toggle() }),
+                [Comando(titulo: "Perguntar", simbolo: "text.bubble",
+                         ajuda: modelo.painelIAVisivel ? "Esconde o painel de perguntas" : "Mostra o painel para perguntar sobre o PDF",
+                         atalho: KeyboardShortcut("j"), ativo: modelo.painelIAVisivel, acao: { modelo.painelIAVisivel.toggle() }),
                  Comando(titulo: "Resumir", simbolo: "text.alignleft", ajuda: "Resume o documento inteiro",
                          desabilitado: semDocumento, acao: { modelo.resumirIA(paginasSelecionadas: false) }),
                  Comando(titulo: "Resumir seleção", simbolo: "text.badge.checkmark", ajuda: "Resume só as páginas selecionadas",
@@ -251,82 +299,78 @@ extension Comando {
     }
 }
 
-/// Aba em texto; a selecionada fica na cor de destaque e sublinhada, como no PDFgear.
-private struct AbaTexto: View {
-    let titulo: String
-    let selecionada: Bool
-    let acao: () -> Void
+/// Controle segmentado do AppKit: no SwiftUI o segmentado mostra só o ícone quando recebe um Label,
+/// e o nome de cada aba precisa aparecer ao lado do ícone.
+private struct SeletorAbas: NSViewRepresentable {
+    @Binding var aba: AbaFerramentas
 
-    var body: some View {
-        Button(action: acao) {
-            Text(titulo)
-                .font(.callout.weight(selecionada ? .semibold : .regular))
-                .foregroundStyle(selecionada ? Color.accentColor : Color.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .overlay(alignment: .bottom) {
-                    if selecionada {
-                        Rectangle().fill(Color.accentColor).frame(height: 2)
-                    }
-                }
-                .contentShape(Rectangle())
+    func makeCoordinator() -> Coordenador { Coordenador(aba: $aba) }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let controle = NSSegmentedControl()
+        controle.segmentCount = AbaFerramentas.allCases.count
+        controle.trackingMode = .selectOne
+        for (indice, item) in AbaFerramentas.allCases.enumerated() {
+            controle.setImage(NSImage(systemSymbolName: item.simbolo, accessibilityDescription: nil), forSegment: indice)
+            controle.setLabel(item.rawValue, forSegment: indice)
+            controle.setToolTip(item.ajuda, forSegment: indice)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selecionada ? [.isSelected] : [])
+        controle.setAccessibilityLabel("Ferramentas")
+        controle.target = context.coordinator
+        controle.action = #selector(Coordenador.mudou(_:))
+        return controle
+    }
+
+    func updateNSView(_ controle: NSSegmentedControl, context: Context) {
+        context.coordinator.aba = $aba
+        controle.selectedSegment = AbaFerramentas.allCases.firstIndex(of: aba) ?? 0
+    }
+
+    final class Coordenador: NSObject {
+        var aba: Binding<AbaFerramentas>
+        init(aba: Binding<AbaFerramentas>) { self.aba = aba }
+
+        @objc func mudou(_ controle: NSSegmentedControl) {
+            aba.wrappedValue = AbaFerramentas.allCases[controle.selectedSegment]
+        }
     }
 }
 
-/// Botão só com ícone da linha das abas; o rótulo vai para o VoiceOver.
-private struct BotaoIcone: View {
-    let simbolo: String
-    let rotulo: String
-    let ajuda: String
-    let desabilitado: Bool
-    let acao: () -> Void
-
-    init(_ simbolo: String, rotulo: String, ajuda: String, desabilitado: Bool = false, acao: @escaping () -> Void) {
-        self.simbolo = simbolo
-        self.rotulo = rotulo
-        self.ajuda = ajuda
-        self.desabilitado = desabilitado
-        self.acao = acao
-    }
-
-    var body: some View {
-        Button(action: acao) {
-            Image(systemName: simbolo)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .disabled(desabilitado)
-        .help(ajuda)
-        .accessibilityLabel(rotulo)
-    }
-}
-
-/// Ícone em cima e rótulo embaixo; a ferramenta ligada (Desenhar, Organizar) ganha fundo, como o Ink do PDFgear.
-/// Com opções, abre um NSMenu: o `Menu` do SwiftUI no macOS 13 achata o rótulo em linha.
+/// Ícone em cima e rótulo embaixo, como os itens de barra do Pages e do Keynote. A ferramenta ligada (Desenhar,
+/// Organizar) fica com o ícone na cor de destaque e fundo leve. Com opções, abre um NSMenu e mostra uma seta.
 private struct BotaoFerramenta: View {
     let comando: Comando
+    let rotulo: Bool
 
     var body: some View {
         Button(action: executar) {
             VStack(spacing: 2) {
+                // Caixa fixa: símbolos largos e estreitos ficam no mesmo eixo e a linha de rótulos fica reta.
                 Image(systemName: comando.simbolo)
-                    .font(.body)
-                    .frame(height: 18)
-                Text(comando.titulo)
-                    .font(.caption)
-                    .lineLimit(1)
+                    .font(.system(size: 14, weight: .regular))
+                    .foregroundStyle(comando.ativo ? Color.accentColor : Color.primary)
+                    .frame(width: 20, height: 18)
+                    .overlay(alignment: .bottomTrailing) {
+                        if !comando.opcoes.isEmpty {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 7, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .offset(x: 7, y: 1)
+                        }
+                    }
+                if rotulo {
+                    Text(comando.titulo)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
-            .frame(minWidth: 52)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 3)
-            .background(comando.ativo ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .frame(minWidth: rotulo ? 48 : 28, minHeight: 28)
+            .padding(.horizontal, rotulo ? 4 : 2)
+            .padding(.vertical, rotulo ? 2 : 0)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(EstiloFerramenta(ativo: comando.ativo))
         .disabled(comando.desabilitado)
         .help(comando.dica)
         .accessibilityAddTraits(comando.ativo ? [.isSelected] : [])
@@ -337,6 +381,27 @@ private struct BotaoFerramenta: View {
         let menu = NSMenu()
         for (nome, acao) in comando.opcoes { menu.addItem(ItemComAcao(nome, acao)) }
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+}
+
+/// Fundo ao passar o mouse, mais escuro ao clicar, cor de destaque quando a ferramenta está ligada.
+private struct EstiloFerramenta: ButtonStyle {
+    let ativo: Bool
+    @State private var sobre = false
+    @Environment(\.isEnabled) private var habilitado
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(fundo(pressionado: configuration.isPressed), in: RoundedRectangle(cornerRadius: Estilo.raioPequeno, style: .continuous))
+            .opacity(habilitado ? 1 : 0.4)
+            .onHover { sobre = $0 }
+    }
+
+    private func fundo(pressionado: Bool) -> Color {
+        guard habilitado else { return .clear }
+        if pressionado { return Color.primary.opacity(0.14) }
+        if ativo { return Color.accentColor.opacity(0.15) }
+        return sobre ? Color.primary.opacity(0.07) : .clear
     }
 }
 

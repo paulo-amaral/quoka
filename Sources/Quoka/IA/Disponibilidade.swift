@@ -13,13 +13,16 @@ enum Disponibilidade {
         let anthropic = Chaveiro.existe(conta: .anthropic)
         let api = FormatoCompativel.urlChat(base: PreferenciasIA.apiEndereco) != nil
             && !PreferenciasIA.apiModelo.isEmpty
+        let claudeCode = await ClaudeCodeLocal.estado()?.entrou == true
         return DisponibilidadeIA(
             aparelho: capacidades.onDeviceAI,
             ollama: ollama,
             lmStudio: lmStudio,
             openAI: openAI,
             anthropic: anthropic,
-            apiConfigurada: api
+            apiConfigurada: api,
+            chatGPT: ContaChatGPT.compartilhada.entrou,
+            claudeCode: claudeCode
         )
     }
 
@@ -57,7 +60,7 @@ enum Disponibilidade {
         guard let tipo = EscolhaIA.escolher(modo: modo, disponibilidade: disponibilidade) else {
             switch modo {
             case .automatico:
-                throw ErroIA.indisponivel("Nenhum provedor de IA está pronto. Use Apple Intelligence, Ollama, LM Studio ou uma chave de API em Preferências (⌘,).")
+                throw ErroIA.indisponivel("Nenhum provedor de IA está pronto. Use Apple Intelligence, Ollama, LM Studio, sua assinatura do ChatGPT ou do Claude, ou uma chave de API em Preferências (⌘,).")
             case .aparelho:
                 throw ErroIA.indisponivel(EstadoAparelho.verificar().motivo)
             case .ollama:
@@ -72,13 +75,21 @@ enum Disponibilidade {
                 throw ErroIA.indisponivel("Abra o LM Studio e ligue o servidor local.")
             case .openAI, .anthropic, .apiUsuario:
                 throw ErroIA.naoConfigurado(modo.nome)
+            case .chatGPT:
+                throw ErroIA.indisponivel("Entre com o ChatGPT em Preferências (⌘,).")
+            case .claudeCode:
+                throw ErroIA.indisponivel(ClaudeCodeLocal.executavel() == nil
+                    ? "Instale o Claude Code e entre com a sua assinatura do Claude. Veja Preferências (⌘,)."
+                    : "Entre no Claude Code com a sua assinatura do Claude em Preferências (⌘,).")
             }
         }
         let provedor = try FabricaProvedor.criar(tipo)
         let sai = PreferenciasIA.saiDoMac(tipo)
         if sai, let destino = FabricaProvedor.urlDestino(para: tipo) {
             if EscolhaIA.exigeAutorizacao(tipo, jaAutorizado: PreferenciasIA.autorizadoPara(destino), saiDoMac: sai) {
-                guard Autorizacao.pedirEnvio(para: destino, provedor: tipo.nome) else { throw ErroIA.consentimentoNecessario }
+                guard Autorizacao.pedirEnvio(para: destino, provedor: tipo.nome, assinatura: [.chatGPT, .claudeCode].contains(tipo)) else {
+                    throw ErroIA.consentimentoNecessario
+                }
                 PreferenciasIA.autorizar(destino)
             }
         }
@@ -106,12 +117,12 @@ enum Disponibilidade {
 /// Pergunta de autorização antes de o texto do PDF sair do Mac.
 @MainActor
 enum Autorizacao {
-    static func pedirEnvio(para destino: URL, provedor: String) -> Bool {
+    static func pedirEnvio(para destino: URL, provedor: String, assinatura: Bool) -> Bool {
         let servico = destino.host ?? destino.absoluteString
         let alerta = NSAlert()
         alerta.alertStyle = .warning
         alerta.messageText = "Enviar o texto do PDF para \(provedor)?"
-        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), usando a sua chave de API. Depois disso, o texto segue as regras desse serviço. No Quoka, as perguntas e respostas ficam no histórico deste Mac até você apagar em Preferências."
+        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), \(assinatura ? "pela sua assinatura" : "usando a sua chave de API"). Depois disso, o texto segue as regras desse serviço. No Quoka, as perguntas e respostas ficam no histórico deste Mac até você apagar em Preferências."
         alerta.addButton(withTitle: "Permitir")
         alerta.addButton(withTitle: "Cancelar")
         return alerta.runModal() == .alertFirstButtonReturn

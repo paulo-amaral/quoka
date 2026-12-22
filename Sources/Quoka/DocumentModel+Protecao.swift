@@ -125,9 +125,10 @@ extension DocumentModel {
             return
         }
         let caixa = retanguloPagina(colocacao.retangulo, pagina: pagina)
-        pagina.addAnnotation(ImagemAssinatura(bounds: caixa, imagem: colocacao.imagem))
+        let assinatura = ImagemAssinatura(bounds: caixa, imagem: colocacao.imagem)
+        pagina.addAnnotation(assinatura)
         colocando = nil
-        alteracaoPdf = true
+        registrarObjeto(.adicionado(pagina: pagina, anotacao: assinatura))
     }
 
     /// Caixa da página em coordenadas da visualização PDF, para desenhar a moldura por cima.

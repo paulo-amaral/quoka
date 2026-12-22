@@ -6,6 +6,8 @@ enum ContaChaveiro: String {
     case apiUsuario = "chave-api"
     case openAI = "chave-openai"
     case anthropic = "chave-anthropic"
+    /// Sessão do "Entrar com o ChatGPT": um registro JSON com os tokens.
+    case sessaoChatGPT = "sessao-chatgpt"
 }
 
 /// Chave de API guardada no Keychain do macOS. Nunca em UserDefaults, arquivo ou log.

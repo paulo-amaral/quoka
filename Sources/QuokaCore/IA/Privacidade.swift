@@ -42,6 +42,10 @@ public enum Privacidade {
             return IndicadorPrivacidade(texto: "Envia para OpenAI", saiDoMac: true, simbolo: "arrow.up.forward.app")
         case .anthropic:
             return IndicadorPrivacidade(texto: "Envia para Anthropic", saiDoMac: true, simbolo: "arrow.up.forward.app")
+        case .chatGPT:
+            return IndicadorPrivacidade(texto: "Envia para OpenAI", saiDoMac: true, simbolo: "arrow.up.forward.app")
+        case .claudeCode:
+            return IndicadorPrivacidade(texto: "Envia para Anthropic", saiDoMac: true, simbolo: "arrow.up.forward.app")
         case .apiUsuario:
             return apiLocal
                 ? IndicadorPrivacidade(texto: "Neste Mac", saiDoMac: false, simbolo: "desktopcomputer")
@@ -60,6 +64,10 @@ public enum Privacidade {
         case .openAI:
             return IndicadorPrivacidade(texto: "Envia para OpenAI", saiDoMac: true, simbolo: "arrow.up.forward.app")
         case .anthropic:
+            return IndicadorPrivacidade(texto: "Envia para Anthropic", saiDoMac: true, simbolo: "arrow.up.forward.app")
+        case .chatGPT:
+            return IndicadorPrivacidade(texto: "Envia para OpenAI", saiDoMac: true, simbolo: "arrow.up.forward.app")
+        case .claudeCode:
             return IndicadorPrivacidade(texto: "Envia para Anthropic", saiDoMac: true, simbolo: "arrow.up.forward.app")
         case .apiUsuario:
             return apiLocal
