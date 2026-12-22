@@ -73,6 +73,8 @@ extension DocumentModel {
 
     /// ⌘Z: desfaz a operação mais recente, seja de anotação ou de páginas.
     func desfazer() {
+        // No modo Desenhar, ⌘Z desfaz o último traço (ou apagamento da borracha).
+        if desenho.ativo, podeDesfazerDesenho { desfazerDesenho(); return }
         guard let tipo = operacoes.topoDesfazer else { return }
         _ = operacoes.desfazer(atual: tipo)
         switch tipo {
