@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (em desenvolvimento)
+
+- Modo Organizar (⌥⌘O): grade de miniaturas com seleção múltipla (clique, ⌘-clique e ⇧-clique).
+- Reordenar arrastando; apagar (⌘⌫), girar 90° para a esquerda (⌘[) e direita (⌘]), duplicar (⌘D).
+- Extrair as páginas selecionadas para um PDF novo (⇧⌘E).
+- Inserir páginas de outro PDF antes ou depois da seleção.
+- Juntar PDFs: escolher arquivos, ordenar a lista e gerar um PDF só. O documento aberto não muda.
+- Dividir por intervalos ("1-3, 5, 8-10"), a cada N páginas, ou um arquivo por capítulo do sumário. Os arquivos vão para a pasta escolhida.
+- Remover páginas em branco (sem texto e quase sem tinta), com prévia das páginas antes de apagar.
+- Todas as mudanças de páginas entram no ⌘Z e no ⇧⌘Z, marcam "•" e são salvas com ⌘S.
+
 ## 0.2.0 (em desenvolvimento)
 
 - Destaque de texto selecionado em amarelo (padrão) ou em verde, rosa e azul (menu Anotar).

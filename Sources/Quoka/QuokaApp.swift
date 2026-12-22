@@ -34,6 +34,36 @@ struct QuokaApp: App {
                 Button("Buscar") { modelo.alternarBusca() }
                     .keyboardShortcut("f")
             }
+            CommandMenu("Páginas") {
+                Button(modelo.organizando ? "Sair do modo Organizar" : "Organizar páginas") {
+                    modelo.organizando.toggle()
+                }
+                .keyboardShortcut("o", modifiers: [.command, .option])
+                Button("Selecionar todas") { modelo.selecao.selecionarTudo(total: modelo.totalPaginas) }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                Divider()
+                Button("Girar à esquerda") { modelo.girarSelecionadas(-90) }
+                    .keyboardShortcut("[")
+                Button("Girar à direita") { modelo.girarSelecionadas(90) }
+                    .keyboardShortcut("]")
+                Button("Duplicar") { modelo.duplicarSelecionadas() }
+                    .keyboardShortcut("d")
+                Button("Apagar") { modelo.apagarSelecionadas() }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                Divider()
+                Button("Extrair selecionadas…") { modelo.extrairSelecionadas() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button("Inserir PDF antes da seleção…") { modelo.inserirPDF(antes: true) }
+                Button("Inserir PDF depois da seleção…") { modelo.inserirPDF(antes: false) }
+                Button("Juntar PDFs…") { modelo.juntando = true }
+                Menu("Dividir") {
+                    Button("Por intervalos…") { modelo.dividirPorIntervalos() }
+                    Button("A cada N páginas…") { modelo.dividirACadaN() }
+                    Button("Por capítulos do sumário") { modelo.dividirPorCapitulos() }
+                }
+                Divider()
+                Button("Remover páginas em branco…") { modelo.removerPaginasEmBranco() }
+            }
             CommandMenu("Anotar") {
                 Button("Destacar") { modelo.marcarSelecao(.destaque, .amarelo) }
                     .keyboardShortcut("h", modifiers: [.command, .option])

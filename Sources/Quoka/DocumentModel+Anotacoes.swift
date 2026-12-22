@@ -67,17 +67,36 @@ extension DocumentModel {
 
     func removerAnotacao(_ id: UUID) {
         guard anotacoes.remover(id: id) != nil else { return }
+        operacoes.registrar(.anotacao)
         retirarDoPDF(id)
     }
 
+    /// ⌘Z: desfaz a operação mais recente, seja de anotação ou de páginas.
     func desfazer() {
-        guard let efeito = anotacoes.desfazer() else { return }
-        espelhar(efeito)
+        guard let tipo = operacoes.topoDesfazer else { return }
+        _ = operacoes.desfazer(atual: tipo)
+        switch tipo {
+        case .anotacao:
+            if let efeito = anotacoes.desfazer() { espelhar(efeito) }
+        case .paginas:
+            guard let atual = document?.dataRepresentation(),
+                  let anterior = historicoPaginas.desfazer(atual: atual) else { return }
+            restaurarPaginas(anterior)
+        }
     }
 
+    /// ⇧⌘Z: refaz a operação desfeita mais recente.
     func refazer() {
-        guard let efeito = anotacoes.refazer() else { return }
-        espelhar(efeito)
+        guard let tipo = operacoes.topoRefazer else { return }
+        _ = operacoes.refazer(atual: tipo)
+        switch tipo {
+        case .anotacao:
+            if let efeito = anotacoes.refazer() { espelhar(efeito) }
+        case .paginas:
+            guard let atual = document?.dataRepresentation(),
+                  let proximo = historicoPaginas.refazer(atual: atual) else { return }
+            restaurarPaginas(proximo)
+        }
     }
 
     // MARK: Salvar
@@ -103,7 +122,7 @@ extension DocumentModel {
 
     /// Pergunta antes de descartar alterações. Devolve falso se o usuário cancelou ou o salvamento falhou.
     func podeDescartarAlteracoes() -> Bool {
-        guard anotacoes.naoSalvo else { return true }
+        guard temAlteracoes else { return true }
         let alerta = NSAlert()
         alerta.messageText = "Salvar as anotações antes de sair?"
         alerta.informativeText = "As anotações de \"\(titulo)\" ainda não foram salvas no PDF."
@@ -144,6 +163,7 @@ extension DocumentModel {
 
     private func incluir(_ a: Anotacao) {
         anotacoes.adicionar(a)
+        operacoes.registrar(.anotacao)
         colocarNoPDF(a)
     }
 
@@ -187,6 +207,7 @@ extension DocumentModel {
     private func gravar(_ doc: PDFDocument, em destino: URL) -> Bool {
         if doc.write(to: destino) {
             anotacoes.marcarSalvo()
+            alteracaoPaginas = false
             return true
         }
         aviso = "Não consegui salvar em \"\(destino.lastPathComponent)\"."

@@ -20,11 +20,11 @@ final class DocumentModel: ObservableObject {
 
     private static let chaveLeitura = "quoka.leitura"
 
-    @Published private(set) var document: PDFDocument?
+    @Published var document: PDFDocument?
     @Published var url: URL?
-    @Published private(set) var indicePagina = 0
+    @Published var indicePagina = 0
     @Published private(set) var percentualZoom = 100
-    @Published private(set) var sumario: [ItemSumario] = []
+    @Published var sumario: [ItemSumario] = []
     @Published private(set) var leitura: Leitura
     @Published private(set) var cursor = CursorBusca(total: 0)
     @Published var barraLateralVisivel = true
@@ -32,6 +32,15 @@ final class DocumentModel: ObservableObject {
     @Published var anotacoes = Anotacoes()
     @Published var buscaVisivel = false
     @Published var termoBusca = ""
+    @Published var organizando = false
+    @Published var selecao = SelecaoPaginas()
+    @Published var alteracaoPaginas = false
+    @Published var juntando = false
+    @Published var listaJuntar: [URL] = []
+    /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
+    var operacoes = Historico<TipoOperacao>()
+    /// Estados anteriores do PDF, para desfazer edições de páginas.
+    var historicoPaginas = Historico<Data>()
 
     /// Preenchido pela visualização PDF ao ser criada.
     weak var pdfView: PDFView?
@@ -40,7 +49,7 @@ final class DocumentModel: ObservableObject {
     /// Página a restaurar ao abrir; enquanto não chega nela, ignora os avisos de troca de página do PDFKit.
     private var paginaAlvo: Int?
     @Published var aviso: String?
-    private var miniaturas: [Int: NSImage] = [:]
+    var miniaturas: [Int: NSImage] = [:]
     /// Ligação entre cada anotação do modelo e o objeto PDFAnnotation no PDF.
     var mapa: [UUID: PDFAnnotation] = [:]
 
@@ -54,6 +63,9 @@ final class DocumentModel: ObservableObject {
     }
 
     var totalPaginas: Int { document?.pageCount ?? 0 }
+
+    /// Há mudança que ainda não foi salva no PDF (anotações ou páginas).
+    var temAlteracoes: Bool { anotacoes.naoSalvo || alteracaoPaginas }
 
     var titulo: String { url?.deletingPathExtension().lastPathComponent ?? "Quoka" }
 
@@ -83,6 +95,11 @@ final class DocumentModel: ObservableObject {
         url = arquivo
         miniaturas = [:]
         mapa = [:]
+        operacoes.limpar()
+        historicoPaginas.limpar()
+        alteracaoPaginas = false
+        selecao = SelecaoPaginas()
+        organizando = false
         carregarAnotacoesExistentes(doc)
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         fecharBusca()
@@ -232,7 +249,7 @@ final class DocumentModel: ObservableObject {
         }
     }
 
-    private static func itens(do no: PDFOutline?, nivel: Int) -> [ItemSumario] {
+    static func itens(do no: PDFOutline?, nivel: Int) -> [ItemSumario] {
         guard let no else { return [] }
         var lista: [ItemSumario] = []
         for i in 0..<no.numberOfChildren {

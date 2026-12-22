@@ -16,7 +16,11 @@ struct ContentView: View {
                 ZStack(alignment: .topTrailing) {
                     ZStack(alignment: .bottom) {
                         PDFKitView(modelo: modelo)
-                        if modelo.document == nil {
+                            .opacity(modelo.organizando ? 0 : 1)
+                            .allowsHitTesting(!modelo.organizando)
+                        if modelo.organizando && modelo.document != nil {
+                            ModoOrganizar()
+                        } else if modelo.document == nil {
                             VStack(spacing: 12) {
                                 Text("Arraste um PDF aqui ou pressione ⌘O")
                                     .foregroundStyle(.secondary)
@@ -37,6 +41,7 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 600)
+        .sheet(isPresented: $modelo.juntando) { JuntarPDFsView() }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
         .onAppear { Encerramento.modelo = modelo }
         .alert("Arquivo indisponível", isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
@@ -66,7 +71,7 @@ private struct BarraSuperior: View {
             .help(modelo.barraLateralVisivel ? "Ocultar barra lateral" : "Mostrar barra lateral")
             .accessibilityLabel("Mostrar ou ocultar barra lateral")
 
-            Text(modelo.titulo + (modelo.anotacoes.naoSalvo ? " •" : ""))
+            Text(modelo.titulo + (modelo.temAlteracoes ? " •" : ""))
                 .font(.headline)
                 .lineLimit(1)
 
