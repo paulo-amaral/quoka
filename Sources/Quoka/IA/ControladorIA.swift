@@ -17,6 +17,8 @@ final class ControladorIA: ObservableObject {
     @Published private(set) var usado: TipoProvedorIA?
     @Published private(set) var modeloUsado: String?
     @Published private(set) var progressoPreparacao: ProgressoPreparacao?
+    /// Chamado quando a conversa termina, é parada ou apagada (para gravar no histórico local).
+    var aoAtualizarConversa: (([MensagemIA]) -> Void)?
     private var tarefa: Task<Void, Never>?
 
     /// Envia uma pergunta (ou pedido) e roda a operação. Uma nova cancela a anterior. Erros viram bolha na conversa.
@@ -43,6 +45,7 @@ final class ControladorIA: ObservableObject {
             self.progressoPreparacao = nil
             self.ocupado = false
             self.tarefa = nil
+            self.aoAtualizarConversa?(self.conversa.mensagens)
         }
     }
 
@@ -80,5 +83,17 @@ final class ControladorIA: ObservableObject {
         modeloUsado = nil
         progressoPreparacao = nil
         aviso = nil
+        aoAtualizarConversa?([])
+    }
+
+    /// Restaura mensagens guardadas ao abrir um documento.
+    func restaurar(_ mensagens: [MensagemIA]) {
+        tarefa?.cancel()
+        ocupado = false
+        progressoPreparacao = nil
+        usado = nil
+        modeloUsado = nil
+        aviso = nil
+        conversa.restaurar(mensagens)
     }
 }

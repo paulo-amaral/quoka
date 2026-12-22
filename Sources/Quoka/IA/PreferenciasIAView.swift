@@ -14,6 +14,8 @@ struct PreferenciasIAView: View {
     @State private var resultadoTeste: String?
     @State private var testando = false
     @State private var estadoAparelho = EstadoAparelho.verificar().motivo
+    @State private var contagemConversas = ArmazemConversas.contagem
+    @State private var confirmandoApagarConversas = false
 
     private var modo: Binding<ModoIA> {
         Binding(
@@ -64,6 +66,20 @@ struct PreferenciasIAView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Conversas guardadas") {
+                HStack {
+                    Text(contagemConversas == 1 ? "1 conversa guardada" : "\(contagemConversas) conversas guardadas")
+                    Spacer()
+                    Button("Apagar todas…", role: .destructive) {
+                        confirmandoApagarConversas = true
+                    }
+                    .disabled(contagemConversas == 0)
+                }
+                Text("As conversas ficam guardadas só neste Mac. PDFs protegidos por senha, falhas e respostas vazias não são guardados.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             if RecursosIA.loginAssinatura {
                 Section("ChatGPT") {
                     Button("Terminar sessão do ChatGPT", role: .destructive) {
@@ -94,7 +110,17 @@ struct PreferenciasIAView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 600)
+        .frame(width: 480, height: 640)
+        .onAppear { contagemConversas = ArmazemConversas.contagem }
+        .alert("Apagar todas as conversas?", isPresented: $confirmandoApagarConversas) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Apagar todas", role: .destructive) {
+                ArmazemConversas.apagarTodas()
+                contagemConversas = 0
+            }
+        } message: {
+            Text("As conversas guardadas neste Mac serão apagadas.")
+        }
     }
 
     private func salvarChave() {

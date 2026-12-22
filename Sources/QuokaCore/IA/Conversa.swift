@@ -1,8 +1,8 @@
 import Foundation
 
 /// Uma mensagem da conversa com a IA: pergunta do usuário ou resposta.
-public struct MensagemIA: Equatable, Sendable, Identifiable {
-    public enum Papel: Sendable, Equatable { case usuario, assistente }
+public struct MensagemIA: Codable, Equatable, Sendable, Identifiable {
+    public enum Papel: String, Codable, Sendable, Equatable { case usuario, assistente }
 
     public let id: UUID
     public let papel: Papel
@@ -88,6 +88,11 @@ public struct Conversa: Equatable, Sendable {
     /// Apaga a conversa inteira.
     public mutating func limpar() {
         mensagens = []
+    }
+
+    /// Substitui a conversa por mensagens previamente guardadas.
+    public mutating func restaurar(_ salvas: [MensagemIA]) {
+        mensagens = salvas
     }
 
     private func indicePendente() -> Int? {

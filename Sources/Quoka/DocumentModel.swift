@@ -137,6 +137,17 @@ final class DocumentModel: ObservableObject {
         carregarAnotacoesExistentes(doc)
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         fecharBusca()
+        let caminhoDocumento = arquivo.path
+        let protegido = doc.isEncrypted
+        ia.restaurar(ArmazemConversas.carregar(chaveDocumento: caminhoDocumento, protegidoPorSenha: protegido))
+        ia.aoAtualizarConversa = { [weak self] mensagens in
+            guard let self, self.url?.path == caminhoDocumento else { return }
+            ArmazemConversas.salvar(
+                chaveDocumento: caminhoDocumento,
+                mensagens: mensagens,
+                protegidoPorSenha: self.document?.isEncrypted ?? protegido
+            )
+        }
         leitura.abriu(arquivo.path)
         salvarLeitura()
 
