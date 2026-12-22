@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 (em desenvolvimento)
+
+- Assinatura: desenhar com mouse ou trackpad, ou importar PNG/JPG (PNG mantém o fundo transparente). Até 3 assinaturas salvas em Application Support, nunca na nuvem.
+- Colocar a assinatura na página: arrastar para posicionar e puxar o canto para redimensionar. Gravada como anotação de imagem no PDF.
+- Formulários: preencher campos existentes (texto, caixa de seleção, opção, lista) e "Limpar formulário".
+- Senha: abrir PDF protegido (pede a senha), adicionar senha de abertura e remover senha de um PDF que você conseguiu abrir. Senhas não são gravadas no app.
+- Permissões ao proteger: imprimir, copiar texto e editar (com senha de dono).
+- Achatar: anotações e campos preenchidos viram conteúdo fixo, salvo em arquivo novo.
+- Janela abre em 1100×750, com tamanho mínimo de 800×600.
+
 ## 0.3.0
 
 - Limite conhecido: uma edição de páginas é um marco no desfazer. Anotações feitas antes dela não se desfazem uma a uma; voltam juntas ao desfazer a edição de páginas. O desfazer guarda até 20 passos.

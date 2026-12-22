@@ -37,6 +37,13 @@ final class DocumentModel: ObservableObject {
     @Published var alteracaoPaginas = false
     @Published var juntando = false
     @Published var listaJuntar: [URL] = []
+    @Published var protegendo = false
+    @Published var assinando = false
+    /// Assinatura em posicionamento sobre a página, antes de ser aplicada.
+    @Published var colocando: ColocacaoAssinatura?
+    /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.
+    @Published var alteracaoPdf = false
+    let armazem = ArmazemAssinaturas()
     /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
     var operacoes = Historico<TipoOperacao>(limite: 20)
     /// Estados anteriores do PDF, para desfazer edições de páginas.
@@ -65,7 +72,7 @@ final class DocumentModel: ObservableObject {
     var totalPaginas: Int { document?.pageCount ?? 0 }
 
     /// Há mudança que ainda não foi salva no PDF (anotações ou páginas).
-    var temAlteracoes: Bool { anotacoes.naoSalvo || alteracaoPaginas }
+    var temAlteracoes: Bool { anotacoes.naoSalvo || alteracaoPaginas || alteracaoPdf }
 
     var titulo: String { url?.deletingPathExtension().lastPathComponent ?? "Quoka" }
 
@@ -81,7 +88,13 @@ final class DocumentModel: ObservableObject {
 
     func abrir(_ arquivo: URL) {
         guard podeDescartarAlteracoes() else { return }
-        guard let doc = PDFDocument(url: arquivo) else {
+        let doc: PDFDocument
+        switch ProtecaoPDF.abrir(arquivo) {
+        case .cancelado:
+            return
+        case .aberto(let aberto):
+            doc = aberto
+        case .falhou:
             if leitura.caminhosRecentes.contains(arquivo.path) {
                 leitura.remover(arquivo.path)
                 salvarLeitura()
@@ -89,6 +102,8 @@ final class DocumentModel: ObservableObject {
             aviso = "Não foi possível abrir \"\(arquivo.lastPathComponent)\". O arquivo pode ter sido movido, apagado ou estar danificado."
             return
         }
+        colocando = nil
+        alteracaoPdf = false
         let pagina = max(0, min(leitura.ultimaPagina(de: arquivo.path), doc.pageCount - 1))
         paginaAlvo = pagina
         document = doc

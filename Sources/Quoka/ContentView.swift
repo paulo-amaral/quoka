@@ -18,6 +18,9 @@ struct ContentView: View {
                         PDFKitView(modelo: modelo)
                             .opacity(modelo.organizando ? 0 : 1)
                             .allowsHitTesting(!modelo.organizando)
+                        if let colocacao = modelo.colocando, modelo.document != nil, !modelo.organizando {
+                            ColocarAssinaturaView(colocacao: colocacao)
+                        }
                         if modelo.organizando && modelo.document != nil {
                             ModoOrganizar()
                         } else if modelo.document == nil {
@@ -42,6 +45,8 @@ struct ContentView: View {
         }
         .frame(minWidth: 800, minHeight: 600)
         .sheet(isPresented: $modelo.juntando) { JuntarPDFsView() }
+        .sheet(isPresented: $modelo.protegendo) { ProtegerView().environmentObject(modelo) }
+        .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
         .onAppear { Encerramento.modelo = modelo }
         .alert("Arquivo indisponível", isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {

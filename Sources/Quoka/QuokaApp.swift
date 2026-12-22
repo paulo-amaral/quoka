@@ -12,6 +12,7 @@ struct QuokaApp: App {
             ContentView()
                 .environmentObject(modelo)
         }
+        .defaultSize(width: 1100, height: 750)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Abrir…") { modelo.abrirPainel() }
@@ -23,6 +24,25 @@ struct QuokaApp: App {
                     .keyboardShortcut("s")
                 Button("Salvar como…") { modelo.salvarComo() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
+                Divider()
+                Button("Proteger com senha…") { modelo.protegendo = true }
+                    .keyboardShortcut("p", modifiers: [.command, .option])
+                    .disabled(modelo.document == nil)
+                Button("Remover senha…") { modelo.removerSenha() }
+                    .disabled(modelo.document == nil)
+                Button("Achatar e salvar como…") { modelo.achatarSalvandoComo() }
+                    .disabled(modelo.document == nil)
+            }
+            CommandMenu("Assinar") {
+                Button("Assinar…") { modelo.assinando = true }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .disabled(modelo.document == nil)
+                Button("Cancelar colocação") { modelo.cancelarColocacao() }
+                    .disabled(modelo.colocando == nil)
+            }
+            CommandMenu("Formulário") {
+                Button("Limpar formulário") { modelo.limparFormulario() }
+                    .disabled(modelo.document == nil)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Desfazer") { if !Self.editandoTexto("undo:") { modelo.desfazer() } }

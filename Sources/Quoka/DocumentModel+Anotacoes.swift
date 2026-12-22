@@ -208,6 +208,7 @@ extension DocumentModel {
         if doc.write(to: destino) {
             anotacoes.marcarSalvo()
             alteracaoPaginas = false
+            alteracaoPdf = false
             return true
         }
         aviso = "Não consegui salvar em \"\(destino.lastPathComponent)\"."
