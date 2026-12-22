@@ -38,9 +38,9 @@ final class DocumentModel: ObservableObject {
     @Published var juntando = false
     @Published var listaJuntar: [URL] = []
     /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
-    var operacoes = Historico<TipoOperacao>()
+    var operacoes = Historico<TipoOperacao>(limite: 20)
     /// Estados anteriores do PDF, para desfazer edições de páginas.
-    var historicoPaginas = Historico<Data>()
+    var historicoPaginas = Historico<Data>(limite: 20)
 
     /// Preenchido pela visualização PDF ao ser criada.
     weak var pdfView: PDFView?

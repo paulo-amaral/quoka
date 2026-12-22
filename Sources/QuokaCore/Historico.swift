@@ -11,7 +11,10 @@ public struct Historico<T> {
     private var desfazer_: [T] = []
     private var refazer_: [T] = []
 
-    public init() {}
+    /// Máximo de passos guardados para desfazer (nil = sem limite). Os mais antigos saem primeiro.
+    public let limite: Int?
+
+    public init(limite: Int? = nil) { self.limite = limite }
 
     public var podeDesfazer: Bool { !desfazer_.isEmpty }
     public var podeRefazer: Bool { !refazer_.isEmpty }
@@ -23,6 +26,7 @@ public struct Historico<T> {
     /// Registra um estado anterior a uma mudança nova. Limpa o refazer.
     public mutating func registrar(_ estado: T) {
         desfazer_.append(estado)
+        aparar()
         refazer_.removeAll()
     }
 
@@ -37,7 +41,12 @@ public struct Historico<T> {
     public mutating func refazer(atual: T) -> T? {
         guard let proximo = refazer_.popLast() else { return nil }
         desfazer_.append(atual)
+        aparar()
         return proximo
+    }
+
+    private mutating func aparar() {
+        if let limite, desfazer_.count > limite { desfazer_.removeFirst(desfazer_.count - limite) }
     }
 
     public mutating func limpar() {
