@@ -113,13 +113,19 @@ final class CarimboAnotacao: PDFAnnotation {
         context.setStrokeColor(vermelho)
         context.setLineWidth(2)
         context.stroke(bounds.insetBy(dx: 2, dy: 2))
-        let fonte = PaginaMarcada.fonte(max(10, bounds.height * 0.42), negrito: true)
+        // Em páginas giradas, a caixa na mídia fica deitada: mede e gira o texto como visto na tela.
+        let giro = ((page?.rotation ?? 0) % 360 + 360) % 360
+        let deitada = giro == 90 || giro == 270
+        let altTela = deitada ? bounds.width : bounds.height
+        let fonte = PaginaMarcada.fonte(max(10, altTela * 0.42), negrito: true)
         let linha = CTLineCreateWithAttributedString(NSAttributedString(string: texto, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): fonte,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): vermelho,
         ]))
         let largura = CTLineGetTypographicBounds(linha, nil, nil, nil)
-        context.textPosition = CGPoint(x: bounds.midX - CGFloat(largura) / 2, y: bounds.midY - bounds.height * 0.16)
+        context.translateBy(x: bounds.midX, y: bounds.midY)
+        context.rotate(by: CGFloat(giro) * .pi / 180)
+        context.textPosition = CGPoint(x: -CGFloat(largura) / 2, y: -altTela * 0.16)
         CTLineDraw(linha, context)
         context.restoreGState()
     }
