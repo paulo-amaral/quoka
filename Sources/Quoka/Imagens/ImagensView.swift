@@ -195,6 +195,9 @@ struct ComprimirPDFView: View {
             Text(nivel.descricao)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Label("As páginas viram imagem: o texto deixa de ser selecionável e pesquisável, e notas, links e campos de formulário são perdidos. O original só muda se você escolher Substituir.", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
 
             if let resultado {
                 let reducao = Imagens.reducaoPercentual(antes: resultado.tamanhoAntes, depois: resultado.tamanhoDepois)
@@ -273,9 +276,9 @@ struct AjustarCoresView: View {
             }
             .formStyle(.grouped)
 
-            Text("Aplicado com suporte a Desfazer (⌘Z).")
+            Label("As páginas ajustadas viram imagem: o texto delas deixa de ser selecionável e pesquisável. ⌘Z desfaz.", systemImage: "exclamationmark.triangle")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.orange)
 
             if let erro {
                 Text(erro).font(.caption).foregroundStyle(.red)

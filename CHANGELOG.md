@@ -11,7 +11,8 @@
 - Lógica pura (intervalos, cálculo de pixels por dpi, enquadramento A4/Carta, níveis de compressão e formatação de tamanho) no `QuokaCore`, com testes.
 - Limites conhecidos:
   - A extração de imagens renderiza a área de cada imagem XObject na página (mantém rotação e espaços de cor, mas inclui elementos sobrepostos na mesma área e não extrai imagens inline `BI/ID/EI`).
-  - A compressão recomprime as páginas como JPEG; o texto deixa de ser selecionável no arquivo comprimido.
+  - A compressão recomprime as páginas como JPEG: o texto deixa de ser selecionável e pesquisável, e notas, links e campos de formulário são perdidos. A folha avisa antes.
+  - Ajustar cores transforma as páginas ajustadas em imagem: o texto delas deixa de ser selecionável e pesquisável (⌘Z desfaz). A folha avisa antes.
 
 ## 0.7.0 (em desenvolvimento)
 
@@ -23,7 +24,7 @@
 - Arquivo > Propriedades…: título, autor, assunto e palavras-chave do PDF. Também desfaz com ⌘Z.
 - Lógica pura (posições, formatos, intervalos, variáveis, mosaico, metadados) no Core, com testes.
 - Limites conhecidos:
-  - A marca d'água em páginas giradas segue o ângulo da mídia, não o da tela.
+  - A marca d'água em páginas giradas segue o ângulo como visto na tela.
   - O carimbo é desenhado pelo app; depois de salvar e reabrir, confirme no app que a aparência se mantém.
   - Marcas e carimbo ainda não foram testados na interface aqui: confirme no app, incluindo ⌘Z e mover o carimbo.
   - Os cabeçalhos e rodapés usam Helvetica, sem escolha de fonte.

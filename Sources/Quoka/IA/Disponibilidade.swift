@@ -111,7 +111,7 @@ enum Autorizacao {
         let alerta = NSAlert()
         alerta.alertStyle = .warning
         alerta.messageText = "Enviar o texto do PDF para \(provedor)?"
-        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), usando a sua chave de API. Depois disso, o texto segue as regras desse serviço. O Quoka não guarda esse texto."
+        alerta.informativeText = "Os trechos do documento que você perguntar ou resumir serão enviados para \(servico), usando a sua chave de API. Depois disso, o texto segue as regras desse serviço. No Quoka, as perguntas e respostas ficam no histórico deste Mac até você apagar em Preferências."
         alerta.addButton(withTitle: "Permitir")
         alerta.addButton(withTitle: "Cancelar")
         return alerta.runModal() == .alertFirstButtonReturn
