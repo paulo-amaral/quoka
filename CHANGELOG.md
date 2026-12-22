@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.3.0 (em desenvolvimento)
+## 0.3.0
 
+- Limite conhecido: uma edição de páginas é um marco no desfazer. Anotações feitas antes dela não se desfazem uma a uma; voltam juntas ao desfazer a edição de páginas. O desfazer guarda até 20 passos.
 - Modo Organizar (⌥⌘O): grade de miniaturas com seleção múltipla (clique, ⌘-clique e ⇧-clique).
 - Reordenar arrastando; apagar (⌘⌫), girar 90° para a esquerda (⌘[) e direita (⌘]), duplicar (⌘D).
 - Extrair as páginas selecionadas para um PDF novo (⇧⌘E).
