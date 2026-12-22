@@ -17,4 +17,4 @@ Leitor e editor de PDF nativo em Swift, com IA adaptativa. Dono: Paulo Amaral. C
 - Sem publicar release, enviar ou instalar nada sem autorização do Paulo.
 
 ## Roadmap
-v0.1 leitor · v0.2 notas · v0.3 organizar páginas · v0.4 assinatura/formulários/senha · v0.5 IA (perguntar, resumo) · v0.6 OCR e tradução · v0.7+ comprimir, converter, comparar, contratos.
+Ver docs/roadmap.md (fases v0.1 a v0.12, inspiradas em PDFgear e Stirling-PDF, sem copiar código).
