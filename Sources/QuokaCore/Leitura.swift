@@ -40,6 +40,11 @@ public struct Leitura: Codable, Equatable, Sendable {
 
     public var caminhosRecentes: [String] { itens.map(\.caminho) }
 
+    /// Tira da lista um arquivo que não abre mais (apagado ou movido).
+    public mutating func remover(_ caminho: String) {
+        itens.removeAll { $0.caminho == caminho }
+    }
+
     public mutating func limpar() {
         itens = []
     }

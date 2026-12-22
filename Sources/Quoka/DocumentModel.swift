@@ -35,7 +35,9 @@ final class DocumentModel: ObservableObject {
     weak var pdfView: PDFView?
 
     private var resultados: [PDFSelection] = []
-    private var abrindo = false
+    /// Página a restaurar ao abrir; enquanto não chega nela, ignora os avisos de troca de página do PDFKit.
+    private var paginaAlvo: Int?
+    @Published var aviso: String?
     private var miniaturas: [Int: NSImage] = [:]
 
     init() {
@@ -62,8 +64,16 @@ final class DocumentModel: ObservableObject {
     }
 
     func abrir(_ arquivo: URL) {
-        guard let doc = PDFDocument(url: arquivo) else { return }
-        abrindo = true
+        guard let doc = PDFDocument(url: arquivo) else {
+            if leitura.caminhosRecentes.contains(arquivo.path) {
+                leitura.remover(arquivo.path)
+                salvarLeitura()
+            }
+            aviso = "Não foi possível abrir \"\(arquivo.lastPathComponent)\". O arquivo pode ter sido movido, apagado ou estar danificado."
+            return
+        }
+        let pagina = max(0, min(leitura.ultimaPagina(de: arquivo.path), doc.pageCount - 1))
+        paginaAlvo = pagina
         document = doc
         url = arquivo
         miniaturas = [:]
@@ -72,13 +82,18 @@ final class DocumentModel: ObservableObject {
         leitura.abriu(arquivo.path)
         salvarLeitura()
 
-        let pagina = min(leitura.ultimaPagina(de: arquivo.path), doc.pageCount - 1)
         pdfView?.document = doc
         pdfView?.autoScales = true
-        if let p = doc.page(at: max(0, pagina)) { pdfView?.go(to: p) }
-        indicePagina = max(0, pagina)
-        abrindo = false
-        percentualZoom = Int(((pdfView?.scaleFactor ?? 1) * 100).rounded())
+        indicePagina = pagina
+        // O PDFKit troca de página de forma assíncrona: restaura depois e só então volta a gravar.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.document === doc else { return }
+            if let p = doc.page(at: pagina) { self.pdfView?.go(to: p) }
+            self.percentualZoom = Int(((self.pdfView?.scaleFactor ?? 1) * 100).rounded())
+            DispatchQueue.main.async { [weak self] in
+                if self?.document === doc { self?.paginaAlvo = nil }
+            }
+        }
     }
 
     func limparRecentes() {
@@ -119,8 +134,12 @@ final class DocumentModel: ObservableObject {
 
     /// Chamado quando a visualização troca de página (rolagem ou clique).
     func paginaMudou() {
-        guard !abrindo, let doc = document, let pagina = pdfView?.currentPage else { return }
+        guard let doc = document, let pagina = pdfView?.currentPage else { return }
         let indice = doc.index(for: pagina)
+        if let alvo = paginaAlvo {
+            guard indice == alvo else { return }
+            paginaAlvo = nil
+        }
         indicePagina = indice
         if let caminho = url?.path {
             leitura.guardouPagina(indice, de: caminho)

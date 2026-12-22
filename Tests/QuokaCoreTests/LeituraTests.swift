@@ -60,3 +60,12 @@ final class LeituraTests: XCTestCase {
         XCTAssertEqual(volta, l)
     }
 }
+
+final class LeituraRemoverTests: XCTestCase {
+    func testRemoverTiraSoOArquivo() {
+        var l = Leitura()
+        l.abriu("/a.pdf"); l.abriu("/b.pdf")
+        l.remover("/a.pdf")
+        XCTAssertEqual(l.caminhosRecentes, ["/b.pdf"])
+    }
+}

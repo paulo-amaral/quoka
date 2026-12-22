@@ -37,6 +37,11 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 600)
+        .alert("Arquivo indisponível", isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(modelo.aviso ?? "")
+        }
         .onDrop(of: [.fileURL], isTargeted: nil) { provedores in
             _ = provedores.first?.loadObject(ofClass: URL.self) { url, _ in
                 if let url {
