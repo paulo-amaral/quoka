@@ -211,7 +211,7 @@ extension DocumentModel {
             // Converte o centro da tela para a mídia (origem embaixo à esquerda).
             let p = CamadaTexto.mapearParaMidia(x: centro.x, y: centro.y, mediaW: caixa.width, mediaH: caixa.height, rotacao: rotacao)
             let midia = CGPoint(x: caixa.minX + p.x, y: caixa.minY + caixa.height - p.y)
-            PaginaMarcada.desenharMarca(desenhar, centro: midia, opacidade: CGFloat(o.opacidade), graus: o.graus, ctx: ctx)
+            PaginaMarcada.desenharMarca(desenhar, centro: midia, opacidade: CGFloat(o.opacidade), graus: o.graus, rotacao: rotacao, ctx: ctx)
         }
     }
 

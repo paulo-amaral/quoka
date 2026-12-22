@@ -71,12 +71,12 @@ enum PaginaMarcada {
     }
 
     /// Marca d'água de texto ou imagem, centrada no ponto da tela, com opacidade e ângulo (em graus, horário na tela).
-    /// O ângulo é aplicado na mídia; em páginas giradas ele não acompanha a rotação da página.
-    static func desenharMarca(_ conteudo: (CGContext) -> Void, centro: CGPoint, opacidade: CGFloat, graus: Double, ctx: CGContext) {
+    /// Soma a rotação da página, para que o ângulo valha como visto na tela (mesmo sentido do OCR).
+    static func desenharMarca(_ conteudo: (CGContext) -> Void, centro: CGPoint, opacidade: CGFloat, graus: Double, rotacao: Int = 0, ctx: CGContext) {
         ctx.saveGState()
         ctx.setAlpha(opacidade)
         ctx.translateBy(x: centro.x, y: centro.y)
-        ctx.rotate(by: CGFloat(-graus) * .pi / 180)
+        ctx.rotate(by: CGFloat(Double(rotacao) - graus) * .pi / 180)
         conteudo(ctx)
         ctx.restoreGState()
     }
