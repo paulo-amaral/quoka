@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Modelo do Info.plist do Quoka.app. O pacote é montado à mão (ver docs/empacotamento.md):
+  - CFBundleIdentifier é um valor de exemplo: trocar pelo identificador definitivo antes de distribuir.
+  - CFBundleShortVersionString e CFBundleVersion devem bater com QuokaVersion.current.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>pt-BR</string>
+    <key>CFBundleName</key>
+    <string>Quoka</string>
+    <key>CFBundleDisplayName</key>
+    <string>Quoka</string>
+    <key>CFBundleExecutable</key>
+    <string>Quoka</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.example.quoka</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.6.0</string>
+    <key>CFBundleVersion</key>
+    <string>0.6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+
+    <!-- "Abrir com > Quoka" e abrir PDFs pelo Finder. Papel Editor: o Quoka edita PDFs. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Documento PDF</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.adobe.pdf</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- Menu de contexto do Finder (botão direito > Serviços) para arquivos PDF. -->
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>Abrir no Quoka</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>abrirNoQuoka</string>
+            <key>NSPortName</key>
+            <string>Quoka</string>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>com.adobe.pdf</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <key>default</key>
+                <string>OCR com o Quoka</string>
+            </dict>
+            <key>NSMessage</key>
+            <string>ocrNoQuoka</string>
+            <key>NSPortName</key>
+            <string>Quoka</string>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>com.adobe.pdf</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
