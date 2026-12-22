@@ -21,7 +21,8 @@ extension DocumentModel {
         let trechos = trechosDoDocumento()
         guard !trechos.isEmpty else { ia.avisar(ErroIA.semTexto.mensagem); return }
 
-        ia.iniciar { controle in
+        ia.pergunta = ""
+        ia.iniciar(pergunta: texto) { controle in
             let provedor = try await Disponibilidade.escolherProvedor()
             controle.marcarUsado(provedor.tipo)
             let escolhidos = Relevancia.selecionar(
@@ -34,7 +35,7 @@ extension DocumentModel {
                 try Task.checkCancellation()
                 controle.acrescentar(parte)
             }
-            guard !controle.resposta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard !controle.textoAtual.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ErroIA.respostaVazia
             }
         }
@@ -56,7 +57,7 @@ extension DocumentModel {
         let trechos = trechosDoDocumento(paginas: indices)
         guard !trechos.isEmpty else { ia.avisar(ErroIA.semTexto.mensagem); return }
 
-        ia.iniciar { controle in
+        ia.iniciar(pergunta: paginasSelecionadas ? "Resumir as páginas selecionadas" : "Resumir o documento") { controle in
             let provedor = try await Disponibilidade.escolherProvedor()
             controle.marcarUsado(provedor.tipo)
             let resumo = try await Resumidor.resumir(trechos, provedor: provedor)

@@ -1,73 +1,172 @@
 import SwiftUI
 import QuokaCore
 
-/// Painel lateral "Perguntar ao PDF". Citações "p. N" viram links que levam à página.
+/// Painel lateral "Perguntar ao PDF": conversa em bolhas, campo fixo no rodapé.
+/// Citações "p. N" viram links que levam à página.
 struct PainelIAView: View {
     @EnvironmentObject var modelo: DocumentModel
     @ObservedObject var ia: ControladorIA
+    @State private var confirmandoNova = false
+    @State private var copiado = false
 
     private static let esquemaPagina = "quoka-pagina"
+    private static let sugestoes = [
+        "Resumir o documento",
+        "Quais são os pontos principais?",
+        "Há prazos ou valores?",
+    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Perguntar ao PDF").font(.headline)
-                Spacer()
-                Button { modelo.painelIAVisivel = false } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless)
-                    .help("Fechar painel (⌘J)")
-                    .accessibilityLabel("Fechar painel de IA")
-            }
-
-            TextField("Ex.: qual é o prazo de entrega?", text: $ia.pergunta, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(1...4)
-                .onSubmit { modelo.perguntarIA() }
-                .disabled(ia.ocupado || modelo.document == nil)
-
-            HStack {
-                Button("Perguntar") { modelo.perguntarIA() }
-                    .disabled(ia.ocupado || modelo.document == nil)
-                Menu("Resumir") {
-                    Button("Resumir documento") { modelo.resumirIA(paginasSelecionadas: false) }
-                    Button("Resumir páginas selecionadas") { modelo.resumirIA(paginasSelecionadas: true) }
-                }
-                .disabled(ia.ocupado || modelo.document == nil)
-                Spacer()
-                if ia.ocupado {
-                    ProgressView().controlSize(.small)
-                    Button("Parar") { ia.parar() }
-                        .keyboardShortcut(".", modifiers: .command)
-                }
-            }
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let aviso = ia.aviso {
-                        Text(aviso)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if !ia.resposta.isEmpty {
-                        Text(Self.comLinks(ia.resposta, total: modelo.totalPaginas))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if ia.resposta.isEmpty && ia.aviso == nil && !ia.ocupado {
-                        Text("Pergunte algo sobre o documento ou peça um resumo. As respostas citam a página, como (p. 12); clique nela para ir até lá.")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .frame(maxHeight: .infinity)
-
+            cabecalho
             Divider()
+            conversa
+            if let aviso = ia.aviso {
+                Label(aviso, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Divider()
+            campo
             rodape
         }
         .padding(12)
         .frame(width: 320)
         .frame(maxHeight: .infinity)
         .environment(\.openURL, OpenURLAction { url in abrirPagina(url) })
+        .alert("Começar nova conversa?", isPresented: $confirmandoNova) {
+            Button("Cancelar", role: .cancel) {}
+            Button("Apagar", role: .destructive) { ia.novaConversa() }
+        } message: {
+            Text("A conversa deste documento será apagada.")
+        }
+    }
+
+    private var cabecalho: some View {
+        HStack {
+            Text("Perguntar ao PDF").font(.headline)
+            Spacer()
+            Button { confirmandoNova = true } label: { Image(systemName: "plus.bubble") }
+                .buttonStyle(.borderless)
+                .help("Nova conversa")
+                .accessibilityLabel("Nova conversa")
+                .disabled(ia.conversa.vazia || ia.ocupado)
+            Button { modelo.painelIAVisivel = false } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+                .help("Fechar painel (⌘J)")
+                .accessibilityLabel("Fechar painel de IA")
+        }
+    }
+
+    private var conversa: some View {
+        ScrollViewReader { leitor in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if ia.conversa.vazia {
+                        ajuda
+                    }
+                    ForEach(ia.conversa.mensagens) { mensagem in
+                        bolha(mensagem).id(mensagem.id)
+                    }
+                    if ia.ocupado && (ia.conversa.mensagens.last?.texto.isEmpty ?? true) {
+                        indicadorPensando.id("pensando")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+            .onChange(of: ia.conversa.mensagens.count) { _ in
+                if let ultima = ia.conversa.mensagens.last?.id {
+                    leitor.scrollTo(ultima, anchor: .bottom)
+                }
+            }
+        }
+    }
+
+    private var ajuda: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Pergunte algo sobre o documento ou peça um resumo. As respostas citam a página, como (p. 12); clique nela para ir até lá.")
+                .foregroundStyle(.secondary)
+            ForEach(Self.sugestoes, id: \.self) { texto in
+                Button(texto) { sugerir(texto) }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(modelo.document == nil || ia.ocupado)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bolha(_ mensagem: MensagemIA) -> some View {
+        let eUsuario = mensagem.papel == .usuario
+        VStack(alignment: eUsuario ? .trailing : .leading, spacing: 4) {
+            if let erro = mensagem.erro {
+                Label(erro, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                Button("Abrir Preferências de IA…") {
+                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+            } else if !mensagem.texto.isEmpty {
+                Text(eUsuario ? AttributedString(mensagem.texto) : Self.comLinks(mensagem.texto, total: modelo.totalPaginas))
+                    .textSelection(.enabled)
+                    .padding(9)
+                    .background(
+                        eUsuario ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor),
+                        in: RoundedRectangle(cornerRadius: 10)
+                    )
+            }
+            if !eUsuario && !mensagem.pendente && mensagem.id == ia.conversa.mensagens.last(where: { $0.papel == .assistente })?.id && mensagem.erro == nil && !mensagem.texto.isEmpty {
+                Button { copiar(mensagem.texto) } label: {
+                    Label(copiado ? "Copiado" : "Copiar resposta", systemImage: copiado ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .frame(minHeight: 24)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: eUsuario ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var indicadorPensando: some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.small)
+            Text("A pensar…")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityLabel("A pensar")
+    }
+
+    private var campo: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("Conecte uma IA para perguntar", text: $ia.pergunta, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(1...4)
+                .onSubmit { modelo.perguntarIA() }
+                .disabled(ia.ocupado || modelo.document == nil)
+                .accessibilityLabel("Pergunta")
+            if ia.ocupado {
+                Button { ia.parar() } label: {
+                    Image(systemName: "stop.circle.fill").font(.title2)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut(".", modifiers: .command)
+                .help("Parar resposta (⌘.)")
+                .accessibilityLabel("Parar")
+            } else {
+                Button { modelo.perguntarIA() } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.title2)
+                }
+                .buttonStyle(.borderless)
+                .disabled(modelo.document == nil || ia.pergunta.trimmingCharacters(in: .whitespaces).isEmpty)
+                .help("Enviar (Enter)")
+                .accessibilityLabel("Enviar")
+            }
+        }
     }
 
     private var rodape: some View {
@@ -77,7 +176,7 @@ struct PainelIAView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if tipo.saiDoMac {
-                    Text("O texto deste pedido saiu do Mac.")
+                    Label("O texto deste pedido saiu do Mac.", systemImage: "arrow.up.forward.app")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -87,6 +186,25 @@ struct PainelIAView: View {
             }
             .buttonStyle(.link)
             .font(.caption)
+        }
+    }
+
+    private func sugerir(_ texto: String) {
+        if texto == "Resumir o documento" {
+            modelo.resumirIA(paginasSelecionadas: false)
+        } else {
+            ia.pergunta = texto
+            modelo.perguntarIA()
+        }
+    }
+
+    private func copiar(_ texto: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(texto, forType: .string)
+        copiado = true
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            copiado = false
         }
     }
 
@@ -119,5 +237,4 @@ struct PainelIAView: View {
         }
         return saida
     }
-
 }
