@@ -11,7 +11,7 @@
 - Limites conhecidos:
   - O ícone da barra de menus é um símbolo do sistema: o repositório ainda não tem o ícone do Quoka.
   - Os Serviços do Finder só valem depois de montar e registrar o pacote (ver docs/empacotamento.md). Se o Quoka estiver sem janela e o ícone da barra desligado, o arquivo abre quando a janela voltar.
-  - O OCR grava uma camada de texto invisível no PDF: a busca e copiar do PDFKit encontram o texto reconhecido. Validado com linhas conhecidas; o OCR de ponta a ponta (Vision) no app aberto, fora do sandbox de testes, ainda não foi validado.
+  - O OCR grava uma camada de texto invisível no PDF: a busca e copiar do PDFKit encontram o texto reconhecido. Validado no app com um PDF só de imagem: depois do OCR, a busca encontra e destaca a palavra no lugar certo.
   - O texto do OCR some ao editar páginas ou abrir outro arquivo. Basta rodar o OCR de novo.
   - A troca de páginas feita pelo OCR deve entrar no desfazer (⌘Z). Ainda não testado no app.
   - A tradução e o OCR não foram rodados com a interface aqui: o build e os testes do Core passam, mas o uso no app ainda precisa de teste manual.

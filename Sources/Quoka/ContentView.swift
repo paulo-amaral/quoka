@@ -76,7 +76,7 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.protegendo) { ProtegerView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.assinando) { AssinaturaView(armazem: modelo.armazem).environmentObject(modelo) }
         .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
-        .onAppear { Encerramento.modelo = modelo }
+        .onAppear { Encerramento.registrar(modelo) }
         .alert(modelo.avisoTitulo, isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

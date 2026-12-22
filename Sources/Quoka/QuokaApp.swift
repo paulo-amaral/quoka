@@ -12,6 +12,8 @@ struct QuokaApp: App {
             ContentView()
                 .environmentObject(modelo)
         }
+        // Arquivos abertos pelo Finder vão para a janela existente, não criam outra vazia.
+        .handlesExternalEvents(matching: [])
         .defaultSize(width: 1100, height: 750)
         .commands {
             CommandGroup(replacing: .newItem) {
