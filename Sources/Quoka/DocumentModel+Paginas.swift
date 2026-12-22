@@ -13,6 +13,7 @@ extension DocumentModel {
     func editarPaginas(_ alterar: (PDFDocument) -> Bool) -> Bool {
         guard let doc = document, let antes = doc.dataRepresentation() else { return false }
         guard alterar(doc) else { return false }
+        sincronizarAnotacoes(doc)
         historicoPaginas.registrar(antes)
         operacoes.registrar(.paginas)
         alteracaoPaginas = true
@@ -27,12 +28,19 @@ extension DocumentModel {
             return
         }
         document = novo
-        mapa = [:]
-        anotacoes = Anotacoes()
-        carregarAnotacoesExistentes(novo)
+        sincronizarAnotacoes(novo)
         pdfView?.document = novo
         alteracaoPaginas = true
         depoisDeMudarPaginas(novo)
+    }
+
+    /// Depois de mexer nas páginas, o PDF é a fonte da verdade: as anotações são relidas dele
+    /// (já nas páginas novas) e os passos de desfazer de anotações anteriores deixam de valer.
+    private func sincronizarAnotacoes(_ doc: PDFDocument) {
+        mapa = [:]
+        anotacoes = Anotacoes()
+        carregarAnotacoesExistentes(doc)
+        operacoes.manter { $0 == .paginas }
     }
 
     private func depoisDeMudarPaginas(_ doc: PDFDocument) {

@@ -45,6 +45,12 @@ public struct Historico<T> {
         return proximo
     }
 
+    /// Mantém só os passos que passam no filtro, nas duas pilhas.
+    public mutating func manter(_ filtro: (T) -> Bool) {
+        desfazer_ = desfazer_.filter(filtro)
+        refazer_ = refazer_.filter(filtro)
+    }
+
     private mutating func aparar() {
         if let limite, desfazer_.count > limite { desfazer_.removeFirst(desfazer_.count - limite) }
     }

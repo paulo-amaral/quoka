@@ -10,3 +10,16 @@ final class HistoricoLimiteTests: XCTestCase {
         XCTAssertNil(h.desfazer(atual: 2))
     }
 }
+
+final class HistoricoManterTests: XCTestCase {
+    func testManterFiltraAsDuasPilhas() {
+        var h = Historico<TipoOperacao>()
+        h.registrar(.anotacao); h.registrar(.paginas); h.registrar(.anotacao)
+        _ = h.desfazer(atual: .anotacao)
+        h.manter { $0 == .paginas }
+        XCTAssertFalse(h.podeRefazer)
+        XCTAssertEqual(h.topoDesfazer, .paginas)
+        XCTAssertEqual(h.desfazer(atual: .paginas), .paginas)
+        XCTAssertFalse(h.podeDesfazer)
+    }
+}
