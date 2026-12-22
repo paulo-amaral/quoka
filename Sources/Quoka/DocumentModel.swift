@@ -26,13 +26,13 @@ final class DocumentModel: ObservableObject {
     @Published var indicePagina = 0
     @Published private(set) var percentualZoom = 100
     @Published var sumario: [ItemSumario] = []
-    @Published private(set) var leitura: Leitura
-    @Published private(set) var marcadores: MarcadoresPagina
     @Published var apenasMarcadas = false
     @Published private(set) var cursor = CursorBusca(total: 0)
     @Published var barraLateralVisivel = true
     @Published var abaLateral: AbaLateral = .paginas
     @Published var anotacoes = Anotacoes()
+    /// Nota aberta no editor (nova ou existente); nil quando o editor está fechado.
+    @Published var notaEditada: EdicaoNota?
     @Published var buscaVisivel = false
     @Published var termoBusca = ""
     @Published var organizando = false
@@ -56,11 +56,16 @@ final class DocumentModel: ObservableObject {
     @Published var trechoPendenteIA: TrechoSelecionadoIA?
     @Published var traducaoVisivel = false
     @Published var desenho = EstadoDesenho()
-    @Published private(set) var historicoDesenho: [AcaoDesenho] = []
     let ia = ControladorIA()
     let armazem = ArmazemAssinaturas()
-    /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
-    var operacoes = Historico<TipoOperacao>(limite: 20)
+    /// Histórico geral (⌘Z): diz se a última operação foi de anotação, de páginas ou de objeto.
+    @Published var operacoes = Historico<TipoOperacao>(limite: 100)
+    /// Traços, apagamentos e assinaturas, na ordem em que entraram em `operacoes`.
+    var historicoObjetos = Historico<AcaoDesenho>(limite: 100)
+    /// Identifica a aba.
+    let id = UUID()
+    /// Zoom da vista, guardado para voltar igual quando a aba é reaberta.
+    private var escalaVista: CGFloat?
     /// Estados anteriores do PDF, para desfazer edições de páginas.
     var historicoPaginas = Historico<Data>(limite: 20)
 
@@ -86,19 +91,32 @@ final class DocumentModel: ObservableObject {
     @Published var tituloProgresso = "Reconhecendo texto…"
     var ocrTarefa: Task<Void, Never>?
 
-    init() {
-        if let dados = UserDefaults.standard.data(forKey: Self.chaveLeitura),
-           let salvo = try? JSONDecoder().decode(Leitura.self, from: dados) {
-            leitura = salvo
-        } else {
-            leitura = Leitura()
-        }
-        if let dados = UserDefaults.standard.data(forKey: Self.chaveMarcadores),
-           let salvos = try? JSONDecoder().decode(MarcadoresPagina.self, from: dados) {
-            marcadores = salvos
-        } else {
-            marcadores = MarcadoresPagina()
-        }
+    // Leitura (recentes, última página) e marcadores ficam só no UserDefaults: cada aba lê na hora e
+    // grava logo depois, para uma aba não apagar o que outra acabou de gravar.
+    private var leitura: Leitura { Self.ler(Leitura.self, chave: Self.chaveLeitura) ?? Leitura() }
+    private var marcadores: MarcadoresPagina { Self.ler(MarcadoresPagina.self, chave: Self.chaveMarcadores) ?? MarcadoresPagina() }
+
+    private static func ler<T: Decodable>(_ tipo: T.Type, chave: String) -> T? {
+        UserDefaults.standard.data(forKey: chave).flatMap { try? JSONDecoder().decode(tipo, from: $0) }
+    }
+
+    private func mudarLeitura(_ mudar: (inout Leitura) -> Void) {
+        var atual = leitura
+        mudar(&atual)
+        if let dados = try? JSONEncoder().encode(atual) { UserDefaults.standard.set(dados, forKey: Self.chaveLeitura) }
+        objectWillChange.send()
+    }
+
+    private func mudarMarcadores(_ mudar: (inout MarcadoresPagina) -> Void) {
+        var atual = marcadores
+        mudar(&atual)
+        if let dados = try? JSONEncoder().encode(atual) { UserDefaults.standard.set(dados, forKey: Self.chaveMarcadores) }
+        objectWillChange.send()
+    }
+
+    /// Recentes sem precisar de uma janela aberta (ícone da barra de menus).
+    static var recentesSalvos: [URL] {
+        (ler(Leitura.self, chave: chaveLeitura) ?? Leitura()).caminhosRecentes.map { URL(fileURLWithPath: $0) }
     }
 
     var totalPaginas: Int { document?.pageCount ?? 0 }
@@ -108,18 +126,34 @@ final class DocumentModel: ObservableObject {
 
     var titulo: String { url?.deletingPathExtension().lastPathComponent ?? "Quoka" }
 
-    var recentes: [URL] { leitura.caminhosRecentes.map { URL(fileURLWithPath: $0) } }
+    var recentes: [URL] { Self.recentesSalvos }
 
     // MARK: Arquivo
 
-    func abrirPainel() {
-        let painel = NSOpenPanel()
-        painel.allowedContentTypes = [.pdf]
-        if painel.runModal() == .OK, let arquivo = painel.url { abrir(arquivo) }
+    /// Abrir…: cada PDF escolhido vai para uma aba.
+    func abrirPainel() { Abas.escolherEAbrir() }
+
+    /// Abre o arquivo nesta aba, se ela está vazia, ou numa aba nova. `depois` roda quando o arquivo abriu.
+    func abrir(_ arquivo: URL, depois acao: ((DocumentModel) -> Void)? = nil) {
+        Abas.abrir(arquivo, depois: acao)
     }
 
-    func abrir(_ arquivo: URL) {
-        guard podeDescartarAlteracoes() else { return }
+    /// Volta ao arquivo salvo, descartando tudo o que mudou desde então.
+    func reverter() {
+        guard let arquivo = url, temAlteracoes else { return }
+        let alerta = NSAlert()
+        alerta.messageText = "Reverter ao último salvo?"
+        alerta.informativeText = "Anotações, desenhos, assinaturas e mudanças de páginas feitos desde o último salvamento serão descartados."
+        alerta.addButton(withTitle: "Reverter")
+        alerta.addButton(withTitle: "Cancelar")
+        alerta.buttons.first?.hasDestructiveAction = true
+        guard alerta.runModal() == .alertFirstButtonReturn else { return }
+        carregar(arquivo, perguntar: false)
+    }
+
+    /// Lê o arquivo neste modelo. Só `Abas` e `reverter` chamam: o resto passa por `abrir`.
+    func carregar(_ arquivo: URL, perguntar: Bool = true) {
+        if perguntar { guard podeDescartarAlteracoes() else { return } }
         let doc: PDFDocument
         switch ProtecaoPDF.abrir(arquivo) {
         case .cancelado:
@@ -128,14 +162,14 @@ final class DocumentModel: ObservableObject {
             doc = aberto
         case .falhou:
             if leitura.caminhosRecentes.contains(arquivo.path) {
-                leitura.remover(arquivo.path)
-                salvarLeitura()
+                mudarLeitura { $0.remover(arquivo.path) }
             }
             aviso = "Não foi possível abrir \"\(arquivo.lastPathComponent)\". O arquivo pode ter sido movido, apagado ou estar danificado."
             return
         }
         colocando = nil
         alteracaoPdf = false
+        escalaVista = nil
         let pagina = max(0, min(leitura.ultimaPagina(de: arquivo.path), doc.pageCount - 1))
         paginaAlvo = pagina
         document = doc
@@ -152,7 +186,7 @@ final class DocumentModel: ObservableObject {
         selecao = SelecaoPaginas()
         organizando = false
         desenho.ativo = false
-        historicoDesenho = []
+        historicoObjetos.limpar()
         carregarAnotacoesExistentes(doc)
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         fecharBusca()
@@ -167,8 +201,7 @@ final class DocumentModel: ObservableObject {
                 protegidoPorSenha: self.document?.isEncrypted ?? protegido
             )
         }
-        leitura.abriu(arquivo.path)
-        salvarLeitura()
+        mudarLeitura { $0.abriu(arquivo.path) }
 
         pdfView?.document = doc
         pdfView?.autoScales = true
@@ -184,14 +217,33 @@ final class DocumentModel: ObservableObject {
         }
     }
 
-    func limparRecentes() {
+    static func limparRecentesSalvos() {
+        var leitura = ler(Leitura.self, chave: chaveLeitura) ?? Leitura()
         leitura.limpar()
-        salvarLeitura()
+        if let dados = try? JSONEncoder().encode(leitura) { UserDefaults.standard.set(dados, forKey: chaveLeitura) }
+    }
+
+    /// A vista do PDF é refeita ao voltar para esta aba: devolve o documento, a página e o zoom.
+    func reconectar(_ view: PDFView) {
+        pdfView = view
+        guard let doc = document else { return }
+        let pagina = indicePagina
+        // Sem zoom medido (aba aberta sem vista), a página se ajusta à janela.
+        let escala = escalaVista
+        paginaAlvo = pagina
+        view.document = doc
+        view.autoScales = escala == nil
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self, let view, self.document === doc else { return }
+            if let escala { view.scaleFactor = escala }
+            if let p = doc.page(at: pagina) { view.go(to: p) }
+            DispatchQueue.main.async { [weak self] in
+                if self?.document === doc { self?.paginaAlvo = nil }
+            }
+        }
     }
 
     // MARK: Modo Desenhar (grupo 5)
-
-    var podeDesfazerDesenho: Bool { !historicoDesenho.isEmpty }
 
     func entrarDesenhar() {
         guard document != nil, !organizando else { return }
@@ -202,17 +254,19 @@ final class DocumentModel: ObservableObject {
         desenho.ativo = false
     }
 
-    func registrarAcaoDesenho(_ acao: AcaoDesenho) {
-        historicoDesenho.append(acao)
+    /// Traço, borracha ou assinatura: entra no mesmo ⌘Z das anotações e das páginas.
+    func registrarObjeto(_ acao: AcaoDesenho) {
+        historicoObjetos.registrar(acao)
+        operacoes.registrar(.objeto)
         alteracaoPdf = true
     }
 
-    func desfazerDesenho() {
-        guard let ultima = historicoDesenho.popLast() else { return }
-        switch ultima {
-        case .adicionado(let pagina, let anotacao):
+    /// Desfaz (`inverso`) ou refaz uma ação de objeto no PDF.
+    func aplicarObjeto(_ acao: AcaoDesenho, inverso: Bool) {
+        switch (acao, inverso) {
+        case (.adicionado(let pagina, let anotacao), true), (.removido(let pagina, let anotacao), false):
             pagina.removeAnnotation(anotacao)
-        case .removido(let pagina, let anotacao):
+        case (.adicionado(let pagina, let anotacao), false), (.removido(let pagina, let anotacao), true):
             pagina.addAnnotation(anotacao)
         }
         alteracaoPdf = true
@@ -227,10 +281,7 @@ final class DocumentModel: ObservableObject {
 
     func alternarMarcador(_ indice: Int) {
         guard let caminho = url?.path else { return }
-        marcadores.alternar(caminho: caminho, pagina: indice)
-        if let dados = try? JSONEncoder().encode(marcadores) {
-            UserDefaults.standard.set(dados, forKey: Self.chaveMarcadores)
-        }
+        mudarMarcadores { $0.alternar(caminho: caminho, pagina: indice) }
     }
 
     var paginasMarcadasAtuais: [Int] {
@@ -307,13 +358,13 @@ final class DocumentModel: ObservableObject {
         }
         indicePagina = indice
         if let caminho = url?.path {
-            leitura.guardouPagina(indice, de: caminho)
-            salvarLeitura()
+            mudarLeitura { $0.guardouPagina(indice, de: caminho) }
         }
     }
 
     func escalaMudou() {
         guard let v = pdfView else { return }
+        escalaVista = v.scaleFactor
         percentualZoom = Int((v.scaleFactor * 100).rounded())
     }
 
@@ -380,14 +431,7 @@ final class DocumentModel: ObservableObject {
 
     /// Registra o arquivo como recente e guarda a lista.
     func lembrarArquivo(_ arquivo: URL) {
-        leitura.abriu(arquivo.path)
-        salvarLeitura()
-    }
-
-    func salvarLeitura() {
-        if let dados = try? JSONEncoder().encode(leitura) {
-            UserDefaults.standard.set(dados, forKey: Self.chaveLeitura)
-        }
+        mudarLeitura { $0.abriu(arquivo.path) }
     }
 
     static func itens(do no: PDFOutline?, nivel: Int) -> [ItemSumario] {

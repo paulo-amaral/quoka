@@ -10,6 +10,7 @@ enum PreferenciasIA {
     static let chaveLMStudioModelo = "ia.lmstudio.modelo"
     static let chaveOpenAIModelo = "ia.openai.modelo"
     static let chaveAnthropicModelo = "ia.anthropic.modelo"
+    static let chaveChatGPTModelo = "ia.chatgpt.modelo"
     static let chaveApiEndereco = "ia.api.endereco"
     static let chaveApiModelo = "ia.api.modelo"
     static let chaveApiAutorizadoPara = "ia.api.autorizadoPara"
@@ -43,6 +44,11 @@ enum PreferenciasIA {
     static var anthropicModelo: String {
         let bruto = (UserDefaults.standard.string(forKey: chaveAnthropicModelo) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return bruto.isEmpty ? "claude-3-5-sonnet-latest" : bruto
+    }
+
+    /// Vazio usa o primeiro modelo que a conta do ChatGPT lista.
+    static var chatGPTModelo: String {
+        (UserDefaults.standard.string(forKey: chaveChatGPTModelo) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static var apiEndereco: String {
@@ -81,7 +87,7 @@ enum PreferenciasIA {
             return false
         case .lmStudio:
             return !Privacidade.ehLocalhost(lmStudioEndereco)
-        case .openAI, .anthropic:
+        case .openAI, .anthropic, .chatGPT, .claudeCode:
             return true
         case .apiUsuario:
             return !Privacidade.ehLocalhost(apiEndereco)
@@ -98,6 +104,8 @@ enum PreferenciasIA {
         case .openAI: bruto = openAIModelo
         case .anthropic: bruto = anthropicModelo
         case .apiUsuario: bruto = apiModelo
+        case .chatGPT: bruto = chatGPTModelo
+        case .claudeCode: return nil
         }
         return bruto.isEmpty ? nil : bruto
     }
@@ -113,6 +121,8 @@ extension ModoIA {
         case .openAI: return "OpenAI (API)"
         case .anthropic: return "Anthropic (API)"
         case .apiUsuario: return "Compatível com OpenAI"
+        case .chatGPT: return "ChatGPT (sua assinatura)"
+        case .claudeCode: return "Claude (sua assinatura)"
         }
     }
 }

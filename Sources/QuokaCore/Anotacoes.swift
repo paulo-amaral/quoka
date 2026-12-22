@@ -65,6 +65,8 @@ public struct Anotacao: Identifiable, Codable, Equatable, Sendable {
 public enum Efeito: Equatable, Sendable {
     case adicionado(Anotacao)
     case removido(Anotacao)
+    /// Mesma anotação (mesmo id), com o texto trocado.
+    case editado(antes: Anotacao, depois: Anotacao)
 }
 
 /// Lista de anotações de um documento, com desfazer/refazer e marca de alterações não salvas.
@@ -110,6 +112,17 @@ public struct Anotacoes: Equatable, Sendable {
         return removida
     }
 
+    /// Troca o texto de uma anotação. Devolve o efeito, ou nil se o id não existe ou o texto é o mesmo.
+    @discardableResult
+    public mutating func editarTexto(id: UUID, texto: String) -> Efeito? {
+        guard let i = itens.firstIndex(where: { $0.id == id }), itens[i].texto != texto else { return nil }
+        let antes = itens[i]
+        itens[i].texto = texto
+        let efeito = Efeito.editado(antes: antes, depois: itens[i])
+        registrar(efeito)
+        return efeito
+    }
+
     /// Carrega anotações que já existiam no arquivo, sem contar como alteração nem entrar no histórico.
     public mutating func carregar(_ existentes: [Anotacao]) {
         itens.append(contentsOf: existentes)
@@ -153,7 +166,12 @@ public struct Anotacoes: Equatable, Sendable {
         switch efeito {
         case .adicionado(let a): itens.append(a)
         case .removido(let a): itens.removeAll { $0.id == a.id }
+        case .editado(_, let depois): substituir(depois)
         }
+    }
+
+    private mutating func substituir(_ a: Anotacao) {
+        if let i = itens.firstIndex(where: { $0.id == a.id }) { itens[i] = a }
     }
 
     /// Desfaz um efeito: devolve o efeito contrário, que a interface precisa espelhar.
@@ -165,6 +183,9 @@ public struct Anotacoes: Equatable, Sendable {
         case .removido(let a):
             itens.append(a)
             return .adicionado(a)
+        case .editado(let antes, let depois):
+            substituir(antes)
+            return .editado(antes: depois, depois: antes)
         }
     }
 }

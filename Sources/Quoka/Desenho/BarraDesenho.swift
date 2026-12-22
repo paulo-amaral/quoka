@@ -61,13 +61,13 @@ struct BarraDesenho: View {
 
             Divider().frame(height: 18).overlay(Color.white.opacity(0.25))
 
-            Button { modelo.desfazerDesenho() } label: {
+            Button { modelo.desfazer() } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .foregroundStyle(modelo.podeDesfazerDesenho ? Color.white : Color.white.opacity(0.4))
+                    .foregroundStyle(modelo.operacoes.podeDesfazer ? Color.white : Color.white.opacity(0.4))
                     .frame(minWidth: 24, minHeight: 24)
             }
             .buttonStyle(.borderless)
-            .disabled(!modelo.podeDesfazerDesenho)
+            .disabled(!modelo.operacoes.podeDesfazer)
             .help("Desfazer traço")
             .accessibilityLabel("Desfazer")
 

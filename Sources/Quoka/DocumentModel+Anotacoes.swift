@@ -28,23 +28,35 @@ extension DocumentModel {
         if criadas == 0 { aviso = "Não consegui localizar o texto selecionado." }
     }
 
-    /// Pede o texto da nota com um pequeno diálogo e cria a nota na página atual.
+    /// Abre o editor para uma nota nova na página atual.
     func pedirNota() {
         guard document != nil, pdfView?.currentPage != nil else {
             aviso = "Abra um documento primeiro."
             return
         }
-        let alerta = NSAlert()
-        alerta.messageText = "Nova nota"
-        alerta.informativeText = "A nota fica no canto superior esquerdo da página atual."
-        alerta.addButton(withTitle: "Adicionar")
-        alerta.addButton(withTitle: "Cancelar")
-        let campo = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        campo.placeholderString = "Texto da nota"
-        alerta.accessoryView = campo
-        alerta.window.initialFirstResponder = campo
-        guard alerta.runModal() == .alertFirstButtonReturn else { return }
-        adicionarNota(texto: campo.stringValue)
+        notaEditada = EdicaoNota(anotacao: nil, texto: "")
+    }
+
+    /// Abre o editor do Quoka para uma nota que já existe, no lugar do balão do PDFKit.
+    func editarNota(id: UUID) {
+        guard let nota = anotacoes.todas.first(where: { $0.id == id }), nota.tipo == .nota else { return }
+        notaEditada = EdicaoNota(anotacao: id, texto: nota.texto)
+    }
+
+    /// Clique numa nota do PDF: acha a anotação do Quoka que corresponde a ela.
+    func editarNota(_ anotacaoPDF: PDFAnnotation) {
+        guard let id = mapa.first(where: { $0.value === anotacaoPDF })?.key else { return }
+        editarNota(id: id)
+    }
+
+    /// Botão Adicionar ou Salvar do editor. Texto vazio numa nota existente não apaga: o editor tem botão para isso.
+    func concluirNota(_ edicao: EdicaoNota) {
+        notaEditada = nil
+        let texto = edicao.texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = edicao.anotacao else { return adicionarNota(texto: texto) }
+        guard !texto.isEmpty, let efeito = anotacoes.editarTexto(id: id, texto: texto) else { return }
+        operacoes.registrar(.anotacao)
+        espelhar(efeito)
     }
 
     /// Leva a página e a posição de uma anotação.
@@ -73,8 +85,6 @@ extension DocumentModel {
 
     /// ⌘Z: desfaz a operação mais recente, seja de anotação ou de páginas.
     func desfazer() {
-        // No modo Desenhar, ⌘Z desfaz o último traço (ou apagamento da borracha).
-        if desenho.ativo, podeDesfazerDesenho { desfazerDesenho(); return }
         guard let tipo = operacoes.topoDesfazer else { return }
         _ = operacoes.desfazer(atual: tipo)
         switch tipo {
@@ -84,6 +94,10 @@ extension DocumentModel {
             guard let atual = document?.dataRepresentation(),
                   let anterior = historicoPaginas.desfazer(atual: atual) else { return }
             restaurarPaginas(anterior)
+        case .objeto:
+            guard let acao = historicoObjetos.topoDesfazer else { return }
+            _ = historicoObjetos.desfazer(atual: acao)
+            aplicarObjeto(acao, inverso: true)
         }
     }
 
@@ -98,6 +112,10 @@ extension DocumentModel {
             guard let atual = document?.dataRepresentation(),
                   let proximo = historicoPaginas.refazer(atual: atual) else { return }
             restaurarPaginas(proximo)
+        case .objeto:
+            guard let acao = historicoObjetos.topoRefazer else { return }
+            _ = historicoObjetos.refazer(atual: acao)
+            aplicarObjeto(acao, inverso: false)
         }
     }
 
@@ -145,7 +163,12 @@ extension DocumentModel {
         var lista: [Anotacao] = []
         for i in 0..<doc.pageCount {
             guard let pagina = doc.page(at: i) else { continue }
+            // Balões vindos de outros apps (Preview, Acrobat) saem pelo mesmo motivo; os leitores os recriam ao abrir.
+            for balao in pagina.annotations where balao.type == "Popup" {
+                pagina.removeAnnotation(balao)
+            }
             for anot in pagina.annotations {
+                anot.popup = nil
                 let tipo: TipoAnotacao
                 switch anot.type ?? "" {
                 case "Highlight": tipo = .destaque
@@ -173,6 +196,7 @@ extension DocumentModel {
         switch efeito {
         case .adicionado(let a): colocarNoPDF(a)
         case .removido(let a): retirarDoPDF(a.id)
+        case .editado(_, let depois): mapa[depois.id]?.contents = depois.texto
         }
     }
 
@@ -197,6 +221,9 @@ extension DocumentModel {
             anot.contents = a.texto
             anot.color = Self.corNSColor(a.cor)
         }
+        // O PDFKit cria sozinho um balão amarelo (nota, destaque ou sublinhado com texto) que não se lê no modo
+        // escuro e tem um OK branco. O texto aparece na barra lateral; a nota abre no editor do Quoka.
+        anot.popup = nil
         pagina.addAnnotation(anot)
         mapa[a.id] = anot
     }
@@ -271,4 +298,11 @@ extension CorAnotacao {
         case .azul: return "Azul"
         }
     }
+}
+
+/// Texto em edição no editor de notas. `anotacao` é nil para uma nota nova.
+struct EdicaoNota: Identifiable {
+    let id = UUID()
+    let anotacao: UUID?
+    var texto: String
 }

@@ -3,6 +3,8 @@ import PDFKit
 
 struct ContentView: View {
     @EnvironmentObject var modelo: DocumentModel
+    @ObservedObject private var abas = Abas.compartilhadas
+    @AppStorage(TemaLeitura.chave) private var tema: TemaLeitura = .original
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +17,7 @@ struct ContentView: View {
                 }
                 ZStack(alignment: .topTrailing) {
                     ZStack(alignment: .bottom) {
-                        PDFKitView(modelo: modelo)
+                        PDFKitView(modelo: modelo, tema: tema)
                             .opacity(modelo.organizando ? 0 : 1)
                             .allowsHitTesting(!modelo.organizando && !modelo.desenho.ativo)
                         if modelo.desenho.ativo && modelo.document != nil && !modelo.organizando {
@@ -60,14 +62,13 @@ struct ContentView: View {
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(.regularMaterial, in: Capsule())
-                        .shadow(radius: 4, y: 2)
+                        .fundoFlutuante(Capsule())
                         .padding(.top, 12)
                     }
                 }
                 if modelo.painelIAVisivel {
                     Divider()
-                    PainelIAView(ia: modelo.ia)
+                    PainelIAView(ia: modelo.iaAtiva, abas: abas)
                 }
                 if modelo.traducaoVisivel {
                     Divider()
@@ -88,11 +89,8 @@ struct ContentView: View {
         .sheet(isPresented: $modelo.criandoPDFDeImagens) { ImagensParaPDFView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.comprimindo) { ComprimirPDFView().environmentObject(modelo) }
         .sheet(isPresented: $modelo.ajustandoCores) { AjustarCoresView().environmentObject(modelo) }
-        .background(GuardaFechamento(modelo: modelo).frame(width: 0, height: 0))
-        .onAppear {
-            Encerramento.registrar(modelo)
-            AtalhosDesenho.instalar(modelo: modelo)
-        }
+        .sheet(item: $modelo.notaEditada) { NotaView(edicao: $0).environmentObject(modelo) }
+        .onAppear { AtalhosDesenho.instalar() }
         .alert(modelo.avisoTitulo, isPresented: Binding(get: { modelo.aviso != nil }, set: { if !$0 { modelo.aviso = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -154,8 +152,7 @@ private struct BarraInferior: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(radius: 4, y: 2)
+        .fundoFlutuante(Capsule())
         .onAppear { textoPagina = "\(modelo.indicePagina + 1)" }
         .onChange(of: modelo.indicePagina) { nova in
             textoPagina = "\(nova + 1)"
@@ -192,8 +189,7 @@ private struct BarraBusca: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .frame(maxWidth: 420)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(radius: 4, y: 2)
+        .fundoFlutuante(RoundedRectangle(cornerRadius: Estilo.raio, style: .continuous))
         .background(
             Button("") { modelo.fecharBusca() }
                 .keyboardShortcut(.escape, modifiers: [])
@@ -209,11 +205,12 @@ private struct BarraBusca: View {
 private enum AtalhosDesenho {
     private static var monitor: Any?
 
-    static func instalar(modelo: DocumentModel) {
+    /// Um monitor para o app todo; cada tecla vai para o documento da aba em primeiro plano.
+    static func instalar() {
         guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak modelo] evento in
-            guard let modelo,
-                  evento.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { evento in
+            let modelo = Abas.ativo
+            guard evento.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   let chars = evento.charactersIgnoringModifiers?.lowercased() else {
                 return evento
             }

@@ -4,10 +4,13 @@ import Foundation
 public struct Trecho: Equatable, Sendable {
     public let pagina: Int
     public let texto: String
+    /// Nome do documento, quando a pergunta vale para várias abas abertas.
+    public let documento: String?
 
-    public init(pagina: Int, texto: String) {
+    public init(pagina: Int, texto: String, documento: String? = nil) {
         self.pagina = pagina
         self.texto = texto
+        self.documento = documento
     }
 }
 

@@ -15,70 +15,31 @@ enum BarraMenusQuoka {
     }
 }
 
-/// Conteúdo do menu do ícone. Cada ação que mexe no documento reabre a janela, se ela foi fechada.
+/// Conteúdo do menu do ícone. Cada arquivo abre numa aba; a janela volta se tinha sido fechada.
 struct MenuBarQuoka: View {
-    @ObservedObject var modelo: DocumentModel
     @Environment(\.openWindow) private var abrirJanela
 
     var body: some View {
-        Group {
-            itens
-        }
-        .onAppear {
-            Encerramento.abrirJanela = { [abrirJanela] in
-                abrirJanela(id: BarraMenusQuoka.janelaPrincipal)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var itens: some View {
-        Button("Abrir PDF…") {
-            mostrarJanela()
-            modelo.abrirPainel()
-        }
+        Button("Abrir PDF…") { Abas.escolherEAbrir() }
         Menu("Recentes") {
-            ForEach(modelo.recentes.prefix(BarraMenusQuoka.maximoRecentes), id: \.self) { arquivo in
-                Button(arquivo.lastPathComponent) {
-                    mostrarJanela()
-                    modelo.abrir(arquivo)
-                }
-            }
-            if modelo.recentes.isEmpty {
-                Text("Nenhum arquivo recente")
+            ForEach(DocumentModel.recentesSalvos.prefix(BarraMenusQuoka.maximoRecentes), id: \.self) { arquivo in
+                Button(arquivo.lastPathComponent) { Abas.abrir(arquivo) }
             }
         }
-        .disabled(modelo.recentes.isEmpty)
+        .disabled(DocumentModel.recentesSalvos.isEmpty)
         Divider()
-        Button("OCR de um PDF…") {
-            escolherPDF { modelo.reconhecerTextoOCR() }
-        }
-        Button("Resumir com IA…") {
-            escolherPDF { modelo.painelIAVisivel = true }
-        }
+        Button("OCR de um PDF…") { Abas.escolherEAbrir { $0.reconhecerTextoOCR() } }
+        Button("Resumir com IA…") { Abas.escolherEAbrir { $0.painelIAVisivel = true } }
         Divider()
         Button("Mostrar Quoka") { mostrarJanela() }
         Button("Sair") { NSApp.terminate(nil) }
     }
 
-    /// Traz a janela de volta se ela foi fechada, e ativa o app.
     private func mostrarJanela() {
         NSApp.activate(ignoringOtherApps: true)
-        let aberta = NSApp.windows.contains { $0.isVisible && $0.canBecomeMain }
-        if !aberta {
+        if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
             abrirJanela(id: BarraMenusQuoka.janelaPrincipal)
         }
-    }
-
-    /// Pede um PDF e, se ele abrir de fato, roda a ação. Se o usuário cancelar, nada acontece.
-    private func escolherPDF(depois acao: () -> Void) {
-        mostrarJanela()
-        let painel = NSOpenPanel()
-        painel.allowedContentTypes = [.pdf]
-        guard painel.runModal() == .OK, let arquivo = painel.url else { return }
-        modelo.abrir(arquivo)
-        guard modelo.url == arquivo else { return }
-        acao()
     }
 }
 

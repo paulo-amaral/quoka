@@ -1,6 +1,6 @@
 # ADR 0002: Provedores de assinatura (ChatGPT e Claude via Claude Code)
 
-Status: aceito com mudança (Paulo, 2026-12-22) · login com assinatura descartado; provedores por chave de API e locais
+Status: revisto (Paulo, 2026-12-23) · ChatGPT por OAuth; Claude pelo Claude Code do usuário. Ver "Revisão" no fim.
 
 Relacionado: QUOKA-UX-V07-003, seção 2B (P1 a P8)
 
@@ -65,3 +65,35 @@ Provedores do painel de IA:
 | Compatível com OpenAI (URL própria) | qualquer | chave opcional no Keychain |
 
 Regras: chamadas HTTP diretas com URLSession (sem SDK de terceiros, sem dependência nova); chave só no Keychain; consentimento por provedor na primeira vez que o texto sai do Mac; "Respondido por" em cada resposta. Os cartões de assinatura saem da interface. A flag `RecursosIA.loginAssinatura` é removida.
+
+## Revisão (2026-12-23): assinaturas de volta, por caminhos diferentes
+
+Paulo pediu "sign in with Claude and ChatGPT". Os dois entram, cada um pelo caminho que os termos permitem.
+
+### Claude: o Quoka roda o Claude Code do próprio usuário
+
+A Anthropic proíbe que um app de terceiros ofereça login do Claude.ai ou guarde credenciais da assinatura (https://code.claude.com/docs/en/legal-and-compliance):
+
+- "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications, or to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users."
+- "developers may not collect, store, or intermediate Claude.ai credentials or session tokens"
+
+A mesma página abre uma exceção: "Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription". Ver também https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan.
+
+Como o Quoka faz:
+
+- Procura o `claude` instalado pelo usuário (`~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`). Não embute nem modifica o binário.
+- O login acontece no Terminal com `claude auth login --claudeai`, pelo fluxo da Anthropic. O Quoka nunca vê senha nem token.
+- O estado vem de `claude auth status --json` (campos `loggedIn` e `subscriptionType`).
+- Cada pergunta roda `claude -p --output-format text --tools "" --no-session-persistence --strict-mcp-config --system-prompt …`, sem ferramentas e sem sessão salva, numa pasta temporária. O texto vai pela entrada padrão.
+- `--bare` não serve: só aceita `ANTHROPIC_API_KEY`.
+- O nome na interface é "Claude (sua assinatura)". O Quoka não usa "Claude Code" nem "Anthropic" no nome ou no logo do produto.
+
+### ChatGPT: login OAuth com PKCE no navegador
+
+É o mesmo fluxo que o Capy usa. O cliente é registrado de forma dinâmica (`dynamic_agent_client`) com o escopo `chatgpt.tokens.use.direct`. O retorno chega num servidor local em `127.0.0.1`, e as perguntas vão para a Responses API com `store: false`. Os tokens ficam só no Keychain (`sessao-chatgpt`), e Sair revoga o token de renovação.
+
+Verificação ainda aberta: não achamos uma página da OpenAI que autorize por escrito esse uso por apps de terceiros. Se a OpenAI publicar uma restrição, a opção sai.
+
+### Regras que continuam valendo
+
+Consentimento por provedor na primeira vez que o texto sai do Mac. Os dois provedores contam como "sai do Mac". Nenhuma dependência nova.

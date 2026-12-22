@@ -50,6 +50,8 @@ public enum EstadoPainelIA {
         switch provedor {
         case .openAI, .anthropic, .apiUsuario:
             return "Cobrado pelo seu provedor"
+        case .chatGPT, .claudeCode:
+            return "Usa o seu plano"
         case .aparelho, .ollama, .lmStudio, nil:
             return nil
         }

@@ -14,12 +14,16 @@ public enum TipoProvedorIA: String, Codable, CaseIterable, Sendable {
     case anthropic
     /// Endpoint compatível com OpenAI configurado pelo usuário (chave opcional).
     case apiUsuario
+    /// Plano do ChatGPT da pessoa, com login pelo navegador (Sign in with ChatGPT).
+    case chatGPT
+    /// Assinatura do Claude da pessoa, pelo Claude Code que ela instalou e em que entrou.
+    case claudeCode
 
     /// Verdadeiro para provedores em nuvem fixa. Para LM Studio e Compatível, depende da URL.
     public var saiDoMac: Bool {
         switch self {
         case .aparelho, .ollama, .lmStudio: return false
-        case .openAI, .anthropic, .apiUsuario: return true
+        case .openAI, .anthropic, .apiUsuario, .chatGPT, .claudeCode: return true
         }
     }
 
@@ -31,6 +35,8 @@ public enum TipoProvedorIA: String, Codable, CaseIterable, Sendable {
         case .openAI: return "OpenAI (API)"
         case .anthropic: return "Anthropic (API)"
         case .apiUsuario: return "Compatível com OpenAI"
+        case .chatGPT: return "ChatGPT (sua assinatura)"
+        case .claudeCode: return "Claude (sua assinatura)"
         }
     }
 }

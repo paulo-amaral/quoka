@@ -92,7 +92,7 @@ struct BarraLateral: View {
                 .padding(.horizontal, 8)
             }
             if modelo.anotacoes.todas.isEmpty {
-                Text("Nenhuma anotação ainda. Selecione um texto e use o menu Anotar.")
+                Text("Nenhuma anotação ainda. Selecione um texto e use a aba Anotar.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding()
@@ -114,13 +114,21 @@ struct BarraLateral: View {
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                if !anotacao.texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                    Button { modelo.perguntarSobreAnotacao(anotacao) } label: {
-                                        Image(systemName: "sparkles")
+                                if anotacao.tipo == .nota {
+                                    Button { modelo.editarNota(id: anotacao.id) } label: {
+                                        Image(systemName: "square.and.pencil")
                                     }
                                     .buttonStyle(.borderless)
-                                    .help("Perguntar à IA")
-                                    .accessibilityLabel("Perguntar à IA sobre esta anotação")
+                                    .help("Editar o texto da nota")
+                                    .accessibilityLabel("Editar nota")
+                                }
+                                if !anotacao.texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Button { modelo.perguntarSobreAnotacao(anotacao) } label: {
+                                        Image(systemName: "text.bubble")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Perguntar sobre esta anotação no painel de perguntas")
+                                    .accessibilityLabel("Perguntar sobre esta anotação")
                                 }
                                 Button { modelo.removerAnotacao(anotacao.id) } label: {
                                     Image(systemName: "trash")

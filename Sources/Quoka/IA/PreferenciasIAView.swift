@@ -12,6 +12,10 @@ struct PreferenciasIAView: View {
     @AppStorage(PreferenciasIA.chaveAnthropicModelo) private var anthropicModelo = "claude-3-5-sonnet-latest"
     @AppStorage(PreferenciasIA.chaveApiEndereco) private var apiEndereco = ""
     @AppStorage(PreferenciasIA.chaveApiModelo) private var apiModelo = ""
+    @AppStorage(PreferenciasIA.chaveChatGPTModelo) private var chatGPTModelo = ""
+    @ObservedObject private var chatGPT = ContaChatGPT.compartilhada
+    @State private var claude: StatusClaudeCode.Estado?
+    @State private var claudeInstalado = ClaudeCodeLocal.executavel() != nil
 
     @State private var chaveOpenAI = ""
     @State private var temChaveOpenAI = Chaveiro.existe(conta: .openAI)
@@ -40,9 +44,17 @@ struct PreferenciasIAView: View {
                 Picker("Usar", selection: modo) {
                     ForEach(ModoIA.allCases, id: \.self) { Text($0.nome).tag($0) }
                 }
-                Text("Automático tenta: Apple Intelligence, Ollama, LM Studio e, por último, APIs externas. Nada sai do Mac sem a sua permissão.")
+                Text("Automático tenta: Apple Intelligence, Ollama, LM Studio e, por último, APIs e assinaturas. Nada sai do Mac sem a sua permissão.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("ChatGPT (sua assinatura)") {
+                contaChatGPT
+            }
+
+            Section("Claude (sua assinatura)") {
+                contaClaude
             }
 
             Section("Apple Intelligence (no aparelho)") {
@@ -136,6 +148,7 @@ struct PreferenciasIAView: View {
         .formStyle(.grouped)
         .frame(width: 500, height: 680)
         .onAppear { contagemConversas = ArmazemConversas.contagem }
+        .task { await verificarClaude() }
         .alert("Apagar todas as conversas?", isPresented: $confirmandoApagarConversas) {
             Button("Cancelar", role: .cancel) {}
             Button("Apagar todas", role: .destructive) {
@@ -145,6 +158,80 @@ struct PreferenciasIAView: View {
         } message: {
             Text("As conversas guardadas neste Mac serão apagadas.")
         }
+    }
+
+    @ViewBuilder
+    private var contaChatGPT: some View {
+        switch chatGPT.estado {
+        case .fora, .falhou:
+            HStack {
+                Label("Sem conta conectada", systemImage: "person.crop.circle.badge.xmark")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Entrar com o ChatGPT…") { chatGPT.entrar() }
+                    .help("Abre o navegador para você entrar na sua conta da OpenAI")
+            }
+            if case .falhou(let motivo) = chatGPT.estado {
+                Label(motivo, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        case .entrando:
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Termine o login no navegador.").foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancelar") { chatGPT.cancelarEntrada() }
+            }
+        case .dentro(let email):
+            HStack {
+                Label(email ?? "Conta conectada", systemImage: "checkmark.circle.fill")
+                Spacer()
+                Button("Sair") { chatGPT.sair() }
+                    .help("Desconecta e apaga a sessão guardada no Keychain")
+            }
+            Picker("Modelo", selection: $chatGPTModelo) {
+                Text("Padrão da conta").tag("")
+                ForEach(chatGPT.modelos, id: \.self) { Text($0).tag($0) }
+            }
+            .task { await chatGPT.carregarModelos() }
+        }
+        Text("Usa o limite do seu plano, sem chave de API. O texto enviado vai para a OpenAI.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var contaClaude: some View {
+        if !claudeInstalado {
+            HStack {
+                Label("Claude Code não encontrado neste Mac", systemImage: "terminal")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Link("Como instalar…", destination: URL(string: "https://code.claude.com/docs/en/setup")!)
+            }
+        } else if claude?.entrou == true {
+            HStack {
+                Label(claude?.assinatura.map { "Conectado (plano \($0.capitalized))" } ?? "Conectado", systemImage: "checkmark.circle.fill")
+                Spacer()
+                Button("Verificar de novo") { Task { await verificarClaude() } }
+            }
+        } else {
+            HStack {
+                Label("Sem conta conectada", systemImage: "person.crop.circle.badge.xmark")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Verificar de novo") { Task { await verificarClaude() } }
+                Button("Entrar no Claude…") { ClaudeCodeLocal.abrirLogin() }
+                    .help("Abre o Terminal com o login oficial do Claude Code")
+            }
+        }
+        Text("O Quoka usa o Claude Code instalado por você. O login é feito pela própria Anthropic e o Quoka nunca vê a sua senha nem o token.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+
+    private func verificarClaude() async {
+        claudeInstalado = ClaudeCodeLocal.executavel() != nil
+        claude = claudeInstalado ? await ClaudeCodeLocal.estado() : nil
     }
 
     @ViewBuilder
