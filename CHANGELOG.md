@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (em desenvolvimento)
+
+- Reconhecer texto (OCR), no menu Documento: lê as páginas sem texto com o Vision, em português e inglês, com a opção de precisão alta. Mostra a barra de progresso e o botão "Cancelar". Páginas que já têm texto são puladas.
+- A IA (perguntar ao PDF e resumir) usa o texto do OCR nas páginas que não tinham texto.
+- Traduzir (menu Documento, macOS 15 ou mais novo): painel lateral com a seleção ou a página atual, e idioma de destino escolhido na lista. A tradução usa o tradutor do sistema, offline. O sistema pede permissão para baixar cada idioma. Em macOS mais antigo, o item aparece desligado com o motivo no rótulo.
+- Lógica pura do OCR (ordem de leitura, caixas, páginas sem texto, corte de texto para tradução) no Core, com testes.
+- Limites conhecidos:
+  - O OCR não grava camada de texto invisível no PDF nesta versão. O texto reconhecido fica só na memória, para a IA. Busca e copiar do PDFKit não o encontram.
+  - O texto do OCR some ao editar páginas ou abrir outro arquivo. Basta rodar o OCR de novo.
+  - Como o PDF não muda, o OCR não entra no desfazer (⌘Z).
+  - A tradução e o OCR não foram rodados com a interface aqui: o build e os testes do Core passam, mas o uso no app ainda precisa de teste manual.
+
 ## 0.5.0 (em desenvolvimento)
 
 - Perguntar ao PDF (⌘J): painel lateral. A resposta cita a página, como "(p. 12)", e clicar na citação leva até ela. Responde só com base no texto do documento; se não encontrar, diz isso.

@@ -8,7 +8,7 @@ extension DocumentModel {
         guard let document else { return [] }
         let alvo = indices ?? Array(0..<document.pageCount)
         return alvo.flatMap { indice -> [Trecho] in
-            let texto = document.page(at: indice)?.string ?? ""
+            let texto = OCR.textoParaIA(nativo: document.page(at: indice)?.string ?? "", ocr: camadaOCR[indice])
             return Trechos.porPagina([texto]).map { Trecho(pagina: indice + 1, texto: $0.texto) }
         }
     }

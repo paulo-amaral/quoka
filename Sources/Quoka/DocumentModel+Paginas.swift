@@ -45,6 +45,7 @@ extension DocumentModel {
 
     private func depoisDeMudarPaginas(_ doc: PDFDocument) {
         miniaturas = [:]
+        camadaOCR = [:]
         sumario = Self.itens(do: doc.outlineRoot, nivel: 0)
         indicePagina = min(indicePagina, max(doc.pageCount - 1, 0))
         selecao.ajustar(total: doc.pageCount)

@@ -41,9 +41,31 @@ struct ContentView: View {
                             .padding(12)
                     }
                 }
+                .overlay(alignment: .top) {
+                    if let progresso = modelo.ocrProgresso {
+                        HStack(spacing: 10) {
+                            ProgressView(value: progresso)
+                                .frame(width: 200)
+                            Text("Reconhecendo texto… \(Int(progresso * 100))%")
+                                .monospacedDigit()
+                            Button("Cancelar") { modelo.cancelarOCR() }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.regularMaterial, in: Capsule())
+                        .shadow(radius: 4, y: 2)
+                        .padding(.top, 12)
+                    }
+                }
                 if modelo.painelIAVisivel {
                     Divider()
                     PainelIAView(ia: modelo.ia)
+                }
+                if modelo.traducaoVisivel {
+                    Divider()
+                    if #available(macOS 15.0, *) {
+                        TraducaoView()
+                    }
                 }
             }
         }

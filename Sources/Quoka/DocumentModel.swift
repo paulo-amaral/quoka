@@ -44,6 +44,7 @@ final class DocumentModel: ObservableObject {
     /// Formulário preenchido ou assinatura aplicada: mudanças que entram no "•" e no ⌘S.
     @Published var alteracaoPdf = false
     @Published var painelIAVisivel = false
+    @Published var traducaoVisivel = false
     let ia = ControladorIA()
     let armazem = ArmazemAssinaturas()
     /// Histórico geral (⌘Z): diz se a última operação foi de anotação ou de páginas.
@@ -61,6 +62,11 @@ final class DocumentModel: ObservableObject {
     var miniaturas: [Int: NSImage] = [:]
     /// Ligação entre cada anotação do modelo e o objeto PDFAnnotation no PDF.
     var mapa: [UUID: PDFAnnotation] = [:]
+    /// Texto reconhecido pelo OCR, por índice de página (começa em 0). Some ao mudar ou abrir o documento.
+    var camadaOCR: [Int: String] = [:]
+    /// Progresso do OCR, de 0 a 1. Nil quando nenhum OCR está rodando.
+    @Published var ocrProgresso: Double?
+    var ocrTarefa: Task<Void, Never>?
 
     init() {
         if let dados = UserDefaults.standard.data(forKey: Self.chaveLeitura),
@@ -112,6 +118,10 @@ final class DocumentModel: ObservableObject {
         url = arquivo
         miniaturas = [:]
         mapa = [:]
+        ocrTarefa?.cancel()
+        ocrTarefa = nil
+        ocrProgresso = nil
+        camadaOCR = [:]
         operacoes.limpar()
         historicoPaginas.limpar()
         alteracaoPaginas = false

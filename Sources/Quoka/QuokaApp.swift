@@ -33,6 +33,16 @@ struct QuokaApp: App {
                 Button("Achatar e salvar como…") { modelo.achatarSalvandoComo() }
                     .disabled(modelo.document == nil)
             }
+            CommandMenu("Documento") {
+                Button("Reconhecer texto (OCR)") { modelo.reconhecerTextoOCR() }
+                    .disabled(modelo.document == nil || modelo.ocrProgresso != nil)
+                Divider()
+                // Sem macOS 15, o rótulo explica por que o item está desligado.
+                Button(CapacidadesApp.atuais.offlineTranslation ? "Traduzir seleção ou página…" : "Traduzir (requer macOS 15)") {
+                    modelo.traducaoVisivel.toggle()
+                }
+                .disabled(modelo.document == nil || !CapacidadesApp.atuais.offlineTranslation)
+            }
             CommandMenu("Assinar") {
                 Button("Assinar…") { modelo.assinando = true }
                     .keyboardShortcut("s", modifiers: [.command, .option])
