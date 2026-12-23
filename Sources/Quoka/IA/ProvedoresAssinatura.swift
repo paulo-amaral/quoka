@@ -64,7 +64,7 @@ struct ProvedorClaudeCode: ProvedorIA {
         // Sem ferramentas: o Claude Code só lê o texto enviado, nunca arquivos deste Mac.
         // Pasta temporária vazia, para não carregar instruções de nenhum projeto.
         let argumentos = ["-p", "--output-format", "text", "--tools", "", "--no-session-persistence",
-                          "--strict-mcp-config", "--system-prompt", prompt.sistema]
+                          "--strict-mcp-config", "--setting-sources", "user", "--system-prompt", prompt.sistema]
         let saida = try await ClaudeCodeLocal.rodar(executavel, argumentos, entrada: prompt.usuario, limite: 180)
         let texto = saida.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !texto.isEmpty else { throw ErroIA.respostaVazia }
@@ -113,7 +113,17 @@ enum ClaudeCodeLocal {
         let processo = Process()
         processo.executableURL = executavel
         processo.arguments = argumentos
-        processo.currentDirectoryURL = FileManager.default.temporaryDirectory
+        // Pasta própria e vazia (0700) a cada execução: na pasta temporária comum, um .claude/ ou CLAUDE.md
+        // deixado por outro programa seria lido pelo claude. Sai ao terminar.
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent("quoka-claude-\(UUID().uuidString)")
+        do {
+            try FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+        } catch {
+            throw ErroIA.indisponivel("Não consegui preparar a pasta para o Claude: \(error.localizedDescription)")
+        }
+        defer { try? FileManager.default.removeItem(at: pasta) }
+        processo.currentDirectoryURL = pasta
         let saida = Pipe()
         let entradaPipe = Pipe()
         processo.standardOutput = saida

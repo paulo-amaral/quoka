@@ -311,7 +311,11 @@ private struct SeletorAbas: NSViewRepresentable {
         controle.segmentCount = AbaFerramentas.allCases.count
         controle.trackingMode = .selectOne
         for (indice, item) in AbaFerramentas.allCases.enumerated() {
-            controle.setImage(NSImage(systemSymbolName: item.simbolo, accessibilityDescription: nil), forSegment: indice)
+            // Símbolo no tamanho do rótulo (13 pt): sem isso, o padrão fica maior que o texto e os largos (assinatura) destoam.
+            let simbolo = NSImage(systemSymbolName: item.simbolo, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 12, weight: .regular, scale: .medium))
+            controle.setImage(simbolo, forSegment: indice)
+            controle.setImageScaling(.scaleProportionallyDown, forSegment: indice)
             controle.setLabel(item.rawValue, forSegment: indice)
             controle.setToolTip(item.ajuda, forSegment: indice)
         }
@@ -347,20 +351,21 @@ private struct BotaoFerramenta: View {
             VStack(spacing: 2) {
                 // Caixa fixa: símbolos largos e estreitos ficam no mesmo eixo e a linha de rótulos fica reta.
                 Image(systemName: comando.simbolo)
-                    .font(.system(size: 14, weight: .regular))
+                    .font(.system(size: 15, weight: .regular))
+                    .imageScale(.medium)
                     .foregroundStyle(comando.ativo ? Color.accentColor : Color.primary)
-                    .frame(width: 20, height: 18)
+                    .frame(minWidth: 24, minHeight: 20)
                     .overlay(alignment: .bottomTrailing) {
                         if !comando.opcoes.isEmpty {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 7, weight: .bold))
                                 .foregroundStyle(.secondary)
-                                .offset(x: 7, y: 1)
+                                .offset(x: 4, y: 1)
                         }
                     }
                 if rotulo {
                     Text(comando.titulo)
-                        .font(.caption)
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }

@@ -18,6 +18,10 @@ final class ContaChatGPT: ObservableObject {
 
     private var sessao: SessaoChatGPT?
     private var renovacao: Task<SessaoChatGPT, Error>?
+    private var tarefaEntrada: Task<Void, Never>?
+    /// Muda a cada Sair ou Cancelar. Um login ou renovação que termina depois disso não grava a sessão:
+    /// os tokens novos são revogados, para a conta não voltar sozinha ao Keychain.
+    private var geracao = 0
     private var ouvinte: NWListener?
     private static let chaveIdHost = "chatgpt.idHost"
 
@@ -33,26 +37,37 @@ final class ContaChatGPT: ObservableObject {
     func entrar() {
         guard estado != .entrando else { return }
         estado = .entrando
-        Task {
+        let inicio = geracao
+        tarefaEntrada = Task {
             do {
                 let nova = try await autorizar()
+                guard inicio == geracao else { await Self.revogar(nova); return }
                 try nova.salvar()
                 sessao = nova
                 estado = .dentro(email: nova.email)
                 await carregarModelos()
             } catch {
+                guard inicio == geracao else { return }
                 estado = .falhou((error as? LoginChatGPT.Erro)?.mensagem ?? error.localizedDescription)
             }
         }
     }
 
     func cancelarEntrada() {
+        geracao += 1
+        tarefaEntrada?.cancel()
+        tarefaEntrada = nil
         ouvinte?.cancel()
         ouvinte = nil
         if estado == .entrando { estado = sessao.map { .dentro(email: $0.email) } ?? .fora }
     }
 
     func sair() {
+        geracao += 1
+        tarefaEntrada?.cancel()
+        tarefaEntrada = nil
+        renovacao?.cancel()
+        renovacao = nil
         if let sessao { Task { await Self.revogar(sessao) } }
         SessaoChatGPT.apagar()
         sessao = nil
@@ -137,15 +152,21 @@ final class ContaChatGPT: ObservableObject {
         guard let sessao else { throw ErroIA.naoConfigurado("o login do ChatGPT") }
         if sessao.validade.timeIntervalSinceNow > 60 { return sessao.tokenAcesso }
         if let renovacao { return try await renovacao.value.tokenAcesso }
+        let inicio = geracao
         let tarefa = Task { try await Self.renovar(sessao) }
         renovacao = tarefa
-        defer { renovacao = nil }
+        defer { if inicio == geracao { renovacao = nil } }
         do {
             let nova = try await tarefa.value
+            guard inicio == geracao else {
+                await Self.revogar(nova)
+                throw ErroIA.naoConfigurado("o login do ChatGPT")
+            }
             try nova.salvar()
             self.sessao = nova
             return nova.tokenAcesso
         } catch LoginChatGPT.Erro.sessaoEncerrada {
+            guard inicio == geracao else { throw ErroIA.naoConfigurado("o login do ChatGPT") }
             SessaoChatGPT.apagar()
             self.sessao = nil
             estado = .falhou(LoginChatGPT.Erro.sessaoEncerrada.mensagem)

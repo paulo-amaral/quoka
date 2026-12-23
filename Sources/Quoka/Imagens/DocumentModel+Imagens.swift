@@ -158,11 +158,17 @@ extension DocumentModel {
         return (dados as Data, antes, Int64(dados.length))
     }
 
+    /// A cópia comprimida sai sem senha: num PDF protegido, só "Salvar como…", para o original continuar protegido.
     func aplicarPDFComprimido(_ dados: Data, substituirAtual: Bool) {
         if substituirAtual, let destino = url {
+            guard document?.isEncrypted != true else {
+                aviso = "Este PDF tem senha e a versão comprimida sairia sem ela. Use Salvar como… para gerar uma cópia."
+                return
+            }
             do {
                 try dados.write(to: destino)
-                abrir(destino)
+                // Mesma aba: relê o arquivo (abrir só traria a aba de volta, com o PDF antigo).
+                carregar(destino, perguntar: false)
             } catch {
                 aviso = "Não consegui salvar o arquivo comprimido: \(error.localizedDescription)"
             }

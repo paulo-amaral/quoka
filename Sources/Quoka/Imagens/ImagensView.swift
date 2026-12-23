@@ -214,11 +214,17 @@ struct ComprimirPDFView: View {
                     .controlSize(.small)
             }
 
+            if modelo.document?.isEncrypted == true {
+                Label("A cópia comprimida sai sem senha. Proteja-a de novo em Proteger > Senha…", systemImage: "lock.open")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             HStack {
                 Spacer()
                 Button("Cancelar", role: .cancel) { modelo.comprimindo = false }
                     .keyboardShortcut(.cancelAction)
-                if modelo.url != nil {
+                if modelo.url != nil && modelo.document?.isEncrypted != true {
                     Button("Substituir atual…") { confirmandoSubstituir = true }
                         .disabled(resultado == nil)
                 }
